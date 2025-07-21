@@ -1,0 +1,21 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+.Spotlight-V100
+.Trashes
+
+# Build results
+build/
+dist/
+
+# StarUML HTML Docs (You probably don't want to track these generated files)
+/uml/StarUML/html-docs/
+
+# Other common ignores
+*.pdf
+*.png.mdj
+/node_modules/
+*.log
