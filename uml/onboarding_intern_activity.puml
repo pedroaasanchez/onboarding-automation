@@ -1,38 +1,120 @@
 @startuml
-
-' The Lohnbüro is an external actor, so its partition is separate.
-partition Lohnbüro {
-    
+title Onboarding-Prozess für Praktikant:innen
+skinparam activity {
+    ArrowColor Black
+    BorderColor Black
 }
 
-' All internal actors are grouped under the "NGO" partition.
-partition NGO {
+' --- SWIMLANE DECLARATION ---
+|Intern|
+|Berlin Admin|
+|Koordinator:in im griechischen Büro|
+|IT Admin|
+|Griechenland Admin|
+|Lohnbüro|
+
+' --- ACTIVITY FLOW ---
+|Berlin Admin|
+start
+note right: Intern erfolgreich im Bewerbungsprozess
+:"Willkommens-Email an Intern schicken";
+
+    |Intern|
+    :Willkommens-Email empfangen und sich\nin die NGO-Systemen einlesen;
+
+    :Dokumente nach Berlin schicken;
+    note left: z.B. Learning Agreement für Erasmus+
+
+    |Berlin Admin|
+        if (Dokumente fehlen?) then (ja)
+        :Dokumente von Intern anfragen;
+
+        |Intern|
+        :Richtige Dokumente sammeln und nach Berlin schicken;
+
+        |Berlin Admin|
+        :Dokumente erfassen und evtl. weitere Dokumente freigeben; 
+    endif
+
+|Intern|
+:Freiwilligenvereinbarung unterschreiben;
+
+|Griechenland Admin|
+:Unterschriebene Dokumente empfangen;
+
+fork
+    ' === Flow 1: Lohnbüro-Prozess (ends independently) ===
+    |Griechenland Admin|
+    :Persönliche Daten für das\nLohnbüro vorbereiten;
+    note right: z.B. Vor- und Nachnamen, IBAN, private Email-Adresse, etc
+    :Intern beim Lohnbüro anmelden;
+
+    |Lohnbüro|
+    :Registrierung des Intern\nbei den zuständigen Behörden;
+    stop
+
+
+fork again
+    ' === Flow 2: Interne Benachrichtigung & Vorbereitung (continues below) ===
+    |Griechenland Admin|
+    :Berlin Admin über die\nerhaltenen Dokumente informieren;
+
+    |Berlin Admin|
+    :Gr. Office Koordinator:in über das\nAnkommen des Intern erinnern;
+    note left: Mindestens 2 Wochen\nvor dem Ankommen
+
+    |Koordinator:in im griechischen Büro|
+    fork
+        ' --- Path 1 (GOK): Kontakt ---
+        if (intern nicht kontaktiert?) then (ja)
+            :Intern kontaktieren;
+        endif
+
+    fork again
+        ' --- Path 2 (GOK): Schlüssel ---
+        if (Schlüssel für Intern\nnicht vorhanden?) then (ja)
+            :Schlüssel machen lassen;
+        endif
+
+    fork again
+        ' --- Path 3 (GOK): IT-Ausstattung ---
+        if (Fehlende IT-Werkzeuge?) then (ja)
+            :IT Admin über fehlende\nAusstattung bzw. Anwendungen\ninformieren;
+            
+            ' --- Nested logic in IT Admin lane ---
+            |IT Admin|
+            fork
+                ' --- Path 1 (IT): Hardware ---
+                if (Hardware fehlt?) then (ja)
+                    :Fehlende Hardware an\ndas Büro zuschicken;
+                endif
+
+            fork again
+                ' --- Path 2 (IT): Software ---
+                if (Hardware vorhanden, aber\nnicht richtig eingerichtet?) then (ja)
+                    :Fehlende Software installieren\nbzw. einrichten;
+                endif
+
+            end fork
     
-    partition "Berliner Administrator" {
-        ' The process starts here.
-        start
-        ' A note is attached to the start symbol.
-        note right: Intern erfolgreich im Bewerbungsprozess
-        
-        ' The first action in the process.
-        :"Willkommens-Email an Intern schicken";
-    }
+        endif 
+    |Koordinator:in im griechischen Büro|
+    end fork 
+    :Willkommensmeeting vorbereiten;
 
-    partition "Griechischer Administrator" {
-        
-    }
+    fork
+        |Intern|
+        :An Willkommensmeeting teilnehmen;
+    fork again
+        |Koordinator:in im griechischen Büro|
+        :Meeting durchführen:\n- Team vorstellen\n- Büro vorstellen\n- Insel-Infos geben\n- Wiki-Training zeigen;
+        note left: Wenn möglich, auch mit Teilnahme des/der vorherigen Intern
+    end fork
 
-    partition "Griechische Office Koordinator" {
-
-    }
+    |Intern|
+    :Einarbeitung mit betreuender Person;
+    note left: Dauert circa eine Woche 
     
-    partition "IT Administrator" {
-
-    }
-
-    partition "Intern" {
-        
-    }
-}
+    end
 
 @enduml
