@@ -1,0 +1,38 @@
+@startuml
+
+' The Lohnbüro is an external actor, so its partition is separate.
+partition Lohnbüro {
+    
+}
+
+' All internal actors are grouped under the "NGO" partition.
+partition NGO {
+    
+    partition "Berliner Administrator" {
+        ' The process starts here.
+        start
+        ' A note is attached to the start symbol.
+        note right: Intern erfolgreich im Bewerbungsprozess
+        
+        ' The first action in the process.
+        :"Willkommens-Email an Intern schicken";
+    }
+
+    partition "Griechischer Administrator" {
+        
+    }
+
+    partition "Griechische Office Koordinator" {
+
+    }
+    
+    partition "IT Administrator" {
+
+    }
+
+    partition "Intern" {
+        
+    }
+}
+
+@enduml
