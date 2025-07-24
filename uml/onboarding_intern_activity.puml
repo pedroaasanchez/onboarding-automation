@@ -6,7 +6,7 @@ skinparam activity {
 }
 
 |Intern|
-|Berlin Admin|
+|Berlin Admin|ƒ
 |Koordinator:in im griechischen Büro|
 |IT Admin|
 |Griechenland Admin|
@@ -15,7 +15,7 @@ skinparam activity {
 |Berlin Admin|
 start
 note right: Intern erfolgreich im Bewerbungsprozess
-:"Willkommens-Email an Intern schicken";
+:Willkommens-Email an Intern schicken;
 
 |Intern|
 :Willkommens-Email empfangen und sich\nin die NGO-Systemen einlesen;
