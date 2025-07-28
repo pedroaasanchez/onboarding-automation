@@ -7,15 +7,26 @@ Icon?
 .Spotlight-V100
 .Trashes
 
+# Google Apps Script clasp configuration
+# This file contains sensitive authentication tokens and should NOT be committed.
+/clasp_project/.clasp.json
+
 # Build results
 build/
 dist/
 
-# StarUML HTML Docs (You probably don't want to track these generated files)
-/StarUML/html-docs/
-
-# Other common ignores
-*.pdf
-*.png.mdj
-/node_modules/
+# Log files
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+#node
+*/node_modules/
+
+# VS Code
+.vscode/
+
+# outputs files
+*.pdf
+
