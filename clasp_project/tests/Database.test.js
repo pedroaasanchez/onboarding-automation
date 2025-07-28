@@ -220,3 +220,89 @@ describe('getOnboardingDetails', () => {
     }).toThrow('Sheet with name "Tasks" not found.');
   });
 });
+
+// =========================================================================
+// TEST SUITE: addCase
+// =========================================================================
+describe('addCase', () => {
+  let mockAppendRow;
+  let mockGetRange;
+
+  beforeEach(() => {
+    // Set up a mock for appendRow and getRange before each test
+    mockAppendRow = jest.fn();
+    const headers = ['id', 'first_name', 'last_name', 'full_name', 'private_email', 'iban', 'status', 'intern_starting_date', 'supervisor', 'checklist', 'assigned_devices', 'notes', 'uploaded_documents'];
+    mockGetRange = jest.fn(() => ({
+      getValues: () => [headers] // Mock returning the header row
+    }));
+
+    mockGetSheetByName = jest.fn().mockReturnValue({
+      appendRow: mockAppendRow,
+      getRange: mockGetRange,
+      getLastColumn: () => headers.length,
+    });
+  });
+
+  // --- GREEN TEST: Successful Creation ---
+  it('should add a new row with correct data and return the new case object', () => {
+    // ARRANGE
+    const inputData = {
+      firstName: 'Erika',
+      lastName: 'Musterfrau',
+      privateEmail: 'erika.musterfrau@email.com',
+      internStartingDate: '2025-10-01',
+    };
+
+    // ACT
+    const result = db.addCase(inputData);
+
+    // ASSERT
+    // 1. Check that appendRow was called once
+    expect(mockAppendRow).toHaveBeenCalledTimes(1);
+
+    // 2. Check the data sent to appendRow has the correct values and order
+    const appendedRow = mockAppendRow.mock.calls[0][0];
+    expect(appendedRow[1]).toBe('Erika'); // first_name
+    expect(appendedRow[3]).toBe('Erika Musterfrau'); // full_name
+    expect(appendedRow[6]).toBe('In Vorbereitung'); // default status
+
+    // 3. Check that the returned object contains the generated ID
+    expect(result.id).toMatch(/^C-\d+$/);
+    expect(result.full_name).toBe('Erika Musterfrau');
+  });
+
+  // --- RED TEST: Missing Mandatory Field ---
+  it('should throw an error if a mandatory field is missing', () => {
+    // ARRANGE
+    const incompleteData = {
+      // firstName is missing
+      lastName: 'Musterfrau',
+      privateEmail: 'erika.musterfrau@email.com',
+      internStartingDate: '2025-10-01',
+    };
+
+    // ACT & ASSERT
+    expect(() => {
+      db.addCase(incompleteData);
+    }).toThrow('Mandatory field "firstName" is missing.');
+  });
+  
+  // --- EDGE CASE: Input with Extra Unnecessary Data ---
+  it('should ignore extra properties in the input data object', () => {
+    // ARRANGE
+    const extraData = {
+      firstName: 'Max',
+      lastName: 'Mustermann',
+      privateEmail: 'max.mustermann@email.com',
+      internStartingDate: '2025-11-01',
+      favoriteColor: 'Blue', // This property should be ignored
+    };
+
+    // ACT & ASSERT
+    // We just need to ensure it doesn't throw an error and that appendRow is called.
+    expect(() => {
+      db.addCase(extraData);
+    }).not.toThrow();
+    expect(mockAppendRow).toHaveBeenCalledTimes(1);
+  });
+});

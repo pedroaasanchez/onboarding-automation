@@ -149,10 +149,66 @@ function updateTaskStatus(taskId, newStatus){
   return false; // Return false if the task ID was not found.
 }
 
-// Export public functions for use in tests and other modules.
+/**
+ * [PUBLIC] Adds a new case to the 'OnboardingCases' sheet.
+ * @param {Object} caseData A simple object containing the new case's data.
+ * - Required properties: firstName, lastName, privateEmail, internStartingDate.
+ * @returns {Object} The full case object that was written to the sheet, including generated ID and default values.
+ * @throws {Error} If a mandatory field is missing.
+ */
+function addCase(caseData) {
+  //Validate mandatory fields
+  const mandatoryFields = {
+    firstName: caseData.firstName,
+    lastName: caseData.lastName,
+    privateEmail: caseData.privateEmail,
+    internStartingDate: caseData.internStartingDate
+  };
+  for (const [field, value] of Object.entries(mandatoryFields)) {
+    if (!value) {
+      throw new Error(`Mandatory field "${field}" is missing.`);
+    }
+  }
+
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('OnboardingCases');
+  if (!sheet) {
+    throw new Error('Sheet "OnboardingCases" not found.');
+  }
+
+  //Prepare the full data object with defaults
+  const newCase = {
+    id: `C-${Date.now()}`, // Generate a unique ID
+    first_name: caseData.firstName,
+    last_name: caseData.lastName,
+    full_name: `${caseData.firstName} ${caseData.lastName}`,
+    private_email: caseData.privateEmail,
+    iban: caseData.iban || '', // Optional field
+    status: 'In Vorbereitung', // Default status
+    intern_starting_date: caseData.internStartingDate,
+    supervisor: caseData.supervisor || '', // Optional field
+    checklist: '[]', // Default empty array
+    assigned_devices: '[]', // Default empty array
+    notes: caseData.notes || '', // Optional field
+    uploaded_documents: '[]' // Default empty array
+  };
+
+  // 3. Get headers to ensure correct column order
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const newRow = headers.map(header => newCase[header]);
+
+  // 4. Append the new row to the sheet
+  sheet.appendRow(newRow);
+
+  // 5. Return the complete object that was created
+  return newCase;
+}
+
+
+// Export public functions, including the new addCase function.
 module.exports = { 
   getOnboardings,
   getOnboardingDetails,
   getInventory,
-  updateTaskStatus
+  updateTaskStatus,
+  addCase
 };
