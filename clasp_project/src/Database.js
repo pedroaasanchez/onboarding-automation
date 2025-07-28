@@ -15,3 +15,5 @@ function getAllData(sheetName) {
   
   return data;
 }
+
+module.exports = { getAllData };

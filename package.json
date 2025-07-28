@@ -1,5 +1,9 @@
 {
   "devDependencies": {
+    "gasmask": "^1.3.12",
     "jest": "^30.0.5"
+  },
+  "scripts": {
+    "test": "jest"
   }
 }
