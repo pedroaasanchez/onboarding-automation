@@ -306,3 +306,128 @@ describe('addCase', () => {
     expect(mockAppendRow).toHaveBeenCalledTimes(1);
   });
 });
+
+// =========================================================================
+// TEST SUITE: addDocument
+// =========================================================================
+describe('addDocument', () => {
+  let mockSetValue;
+  let mockGetRange;
+
+  beforeEach(() => {
+    mockSetValue = jest.fn();
+    mockGetRange = jest.fn(() => ({ setValue: mockSetValue }));
+
+    const headers = ['id', 'first_name', 'last_name', 'full_name', 'private_email', 'iban', 'status', 'intern_starting_date', 'supervisor', 'checklist', 'assigned_devices', 'notes', 'uploaded_documents'];
+    const mockCases = [
+      headers,
+      ['C-123', 'Max', 'Mustermann', 'Max Mustermann', '', '', '', '', '', '', '', '', '["doc_id_1"]'],
+      ['C-456', 'Erika', 'Musterfrau', 'Erika Musterfrau', '', '', '', '', '', '', '', '', '[]']
+    ];
+
+    mockGetSheetByName = jest.fn().mockReturnValue({
+      // Return a fresh copy of the array each time to prevent mutation issues.
+      getDataRange: () => ({ getValues: () => [...mockCases] }), 
+      getRange: mockGetRange,
+    });
+  });
+
+  // --- GREEN TEST: Appending to an existing list ---
+  it('should correctly prepare and write the updated document list', () => {
+    // ACT
+    const result = db.addDocument('C-123', 'doc_id_2');
+
+    // ASSERT
+    expect(result).toBe(true);
+    expect(mockGetRange).toHaveBeenCalledWith(2, 13);
+    expect(mockSetValue).toHaveBeenCalledWith('["doc_id_1","doc_id_2"]');
+  });
+
+  // --- EDGE CASE: Adding to an empty list ---
+  it('should create a new list when adding to a case with no documents', () => {
+    // ACT
+    const result = db.addDocument('C-456', 'doc_id_3');
+    
+    // ASSERT
+    expect(result).toBe(true);
+    expect(mockGetRange).toHaveBeenCalledWith(3, 13);
+    expect(mockSetValue).toHaveBeenCalledWith('["doc_id_3"]');
+  });
+
+  // --- RED TEST: Case Not Found ---
+  it('should return false if the case ID is not found', () => {
+    // ACT
+    const result = db.addDocument('C-999', 'doc_id_fail');
+    
+    // ASSERT
+    expect(result).toBe(false);
+    expect(mockSetValue).not.toHaveBeenCalled();
+  });
+});
+
+// =========================================================================
+// TEST SUITE: addTask
+// =========================================================================
+describe('addTask', () => {
+  let mockAppendRow;
+
+  beforeEach(() => {
+    // This setup is consistent with your addCase test.
+    mockAppendRow = jest.fn();
+    const headers = ['id', 'owner', 'due_date', 'status'];
+    
+    mockGetSheetByName = jest.fn().mockReturnValue({
+      appendRow: mockAppendRow,
+      getRange: () => ({ getValues: () => [headers] }),
+      getLastColumn: () => headers.length
+    });
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  // --- GREEN TEST: Successful Creation ---
+  it('should add a new row with correct data and return the new task object', () => {
+    // ARRANGE
+    const inputData = {
+      owner: 'Max Mustermann',
+      dueDate: '2025-12-01',
+    };
+
+    // ACT
+    const result = db.addTask(inputData);
+
+    // ASSERT
+    // 1. Check that the returned object is correct
+    expect(result.id).toMatch(/^T-\d+$/);
+    expect(result.owner).toBe('Max Mustermann');
+    expect(result.status).toBe('Pending');
+
+    // 2. Check that the appendRow mock was called with the correct data
+    expect(mockAppendRow).toHaveBeenCalledTimes(1);
+    const appendedRowData = mockAppendRow.mock.calls[0][0];
+    
+    // 3. Verify the contents of the appended row array
+    expect(appendedRowData[0]).toMatch(/^T-\d+$/); // id
+    expect(appendedRowData[1]).toBe('Max Mustermann');   // owner
+    expect(appendedRowData[2]).toBe('2025-12-01');     // due_date
+    expect(appendedRowData[3]).toBe('Pending');        // status
+  });
+
+  // --- RED TEST: Missing Mandatory Field ---
+  it('should throw an error if a mandatory field is missing', () => {
+    // ARRANGE
+    const incompleteData = {
+      owner: 'Max Mustermann' // dueDate is missing
+    };
+
+    // ACT & ASSERT
+    expect(() => {
+      db.addTask(incompleteData);
+    }).toThrow('Mandatory field "dueDate" is missing.');
+    
+    // Ensure no attempt was made to write to the sheet
+    expect(mockAppendRow).not.toHaveBeenCalled();
+  });
+});
