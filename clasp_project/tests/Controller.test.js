@@ -213,3 +213,31 @@ describe('processNewOnboardingCase', () => {
         expect(APIs.sendWelcomeEmail).toHaveBeenCalledWith(newCase.private_email, newCase.first_name);
     });
 });
+
+// =========================================================================
+// TEST SUITE: checkInventory
+// =========================================================================
+describe('checkInventory', () => {
+
+  // --- GREEN TEST: Successful Read ---
+  it('should call the database and return a list of all inventory items', () => {
+    // ARRANGE
+    const mockInventory = [
+      { id: 'D-01', type: 'Laptop', status: 'Available' },
+      { id: 'D-02', type: 'Monitor', status: 'In Use' },
+    ];
+    // Mock the database function to return our sample data.
+    Database.getAllRows.mockReturnValue(mockInventory);
+
+    // ACT
+    const result = Controller.checkInventory();
+
+    // ASSERT
+    // 1. Check that the result is the data we mocked.
+    expect(result).toEqual(mockInventory);
+
+    // 2. Check that the correct database function was called with the correct sheet name.
+    expect(Database.getAllRows).toHaveBeenCalledWith('IT_Inventory_Example');
+    expect(Database.getAllRows).toHaveBeenCalledTimes(1);
+  });
+});

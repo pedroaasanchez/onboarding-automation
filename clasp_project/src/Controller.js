@@ -193,6 +193,15 @@ function processNewOnboardingCase(caseData) {
     return newCase;
 }
 
+/**
+ * [PUBLIC] Checks the inventory for all items.
+ * This is the designated function to later be switched to a Podio API call.
+ * @returns {Array<Object>} A list of all inventory items.
+ */
+function checkInventory() {
+  return getAllRows_('IT_Inventory_Example');
+}
+
 module.exports = {
     getOnboardings,
     getOnboardingDetails,
@@ -202,4 +211,5 @@ module.exports = {
     submitDocumentForReview,
     addTask,
     processNewOnboardingCase,
+    checkInventory
 }
