@@ -1,7 +1,7 @@
 // Import the Controller, which is the module we are now testing.
 const Controller = require("../src/Controller");
 
-// Mock the entire Database module. Jest will replace all its functions with empty mocks.
+// Mock the entire Database module.
 jest.mock("../src/Database", () => ({
   getAllRows: jest.fn(),
   getRowById: jest.fn(),
@@ -10,8 +10,14 @@ jest.mock("../src/Database", () => ({
   deleteRow: jest.fn(),
 }), { virtual: true });
 
-// Import the mocked database so we can control its behavior in our tests.
+//Mock the API module. 
+jest.mock("../src/APIs", () => ({ sendWelcomeEmail: jest.fn() }), { virtual: true });
+
+
+// Import the mocked modules to control their behaviour.
 const Database = require("../src/Database");
+const APIs = require("../src/APIs");
+
 
 // This block runs before each test, placing our mocked database functions
 // into the global scope so the Controller can find them.
@@ -19,11 +25,15 @@ beforeEach(() => {
   // Reset mocks to ensure a clean state for every test.
   jest.clearAllMocks();
 
-  // Manually attach the mocked Database functions to the global object.
+  // Manually attach the mocked file functions to the global object.
+  //Database
   global.getAllRows_ = Database.getAllRows;
   global.getRowById_ = Database.getRowById;
   global.updateCell_ = Database.updateCell;
   global.appendRow_ = Database.appendRow;
+
+  //Database
+  global.sendWelcomeEmail = APIs.sendWelcomeEmail;
 });
 
 // =========================================================================
@@ -170,5 +180,35 @@ describe('addDocument', () => {
     // ASSERT
     expect(result).toBe(false);
     expect(Database.updateCell).not.toHaveBeenCalled();
+  });
+});
+
+
+// =========================================================================
+// TEST SUITE: processNewOnboardingCase
+// =========================================================================
+describe('processNewOnboardingCase', () => {
+  it('should add a case to the database and then send a welcome email', () => {
+    // ARRANGE
+    const caseData = {
+      firstName: 'Jane',
+      lastName: 'Doe',
+      privateEmail: 'jane.doe@example.com',
+      internStartingDate: '2025-10-01'
+    };
+
+    // ACT: Call the high-level business logic function.
+    const newCase = Controller.processNewOnboardingCase(caseData);
+
+    // ASSERT:
+    // 1. Verify that the controller prepared the case data correctly.
+    expect(newCase.full_name).toBe('Jane Doe');
+
+    // 2. Verify that the database was called with this new case data.
+    expect(Database.appendRow).toHaveBeenCalledWith('OnboardingCases', newCase);
+
+    // 3. Verify that the APIs module was called to send the email.
+    expect(APIs.sendWelcomeEmail).toHaveBeenCalledTimes(1);
+    expect(APIs.sendWelcomeEmail).toHaveBeenCalledWith(newCase.private_email, newCase.first_name);
   });
 });

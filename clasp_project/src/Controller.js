@@ -139,6 +139,20 @@ function addTask(taskData) {
   return newTask;
 }
 
+ /**
+ * [PUBLIC] High-level function to process a new onboarding case from a form.
+ * This is the main entry point for the process.
+ */
+function processNewOnboardingCase(caseData) {
+  // First, call the existing addCase logic to create the case object.
+  const newCase = addCase(caseData);
+
+  // After the case is successfully created, send the welcome email.
+  sendWelcomeEmail(newCase.private_email, newCase.first_name);
+
+  return newCase;
+}
+
 module.exports = {
     getOnboardings,
     getOnboardingDetails,
@@ -146,5 +160,6 @@ module.exports = {
     updateTaskStatus,
     addCase,
     addDocument,
-    addTask
+    addTask,
+    processNewOnboardingCase
 }
