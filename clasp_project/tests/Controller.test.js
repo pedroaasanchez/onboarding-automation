@@ -15,6 +15,10 @@ jest.mock("../src/APIs", () => ({
     sendEmail: jest.fn(),
     saveFileToDrive: jest.fn(),
     createCalendarEvent: jest.fn(),
+    getAvailableDeviceFromPodio: jest.fn(),
+    assignDeviceInPodio: jest.fn(),
+    getAvailableLogisticsFromPodio: jest.fn(),
+    assignLogisticsInPodio: jest.fn(),
 }), { virtual: true });
 
 
@@ -40,6 +44,10 @@ beforeEach(() => {
     global.sendEmail_ = APIs.sendEmail;
     global.saveFileToDrive_ = APIs.saveFileToDrive;
     global.createCalendarEvent_ = APIs.createCalendarEvent;
+    global.getAvailableDeviceFromPodio_ = APIs.getAvailableDeviceFromPodio;
+    global.assignDeviceInPodio_ = APIs.assignDeviceInPodio;
+    global.getAvailableLogisticsFromPodio_ = APIs.getAvailableLogisticsFromPodio;
+    global.assignLogisticsInPodio_ = APIs.assignLogisticsInPodio;
 });
 
 // =========================================================================
@@ -223,54 +231,138 @@ describe('processNewOnboardingCase', () => {
 // =========================================================================
 describe('checkInventory', () => {
 
-  // --- GREEN TEST: Successful Read ---
-  it('should call the database and return a list of all inventory items', () => {
-    // ARRANGE
-    const mockInventory = [
-      { id: 'D-01', type: 'Laptop', status: 'Available' },
-      { id: 'D-02', type: 'Monitor', status: 'In Use' },
-    ];
-    // Mock the database function to return our sample data.
-    Database.getAllRows.mockReturnValue(mockInventory);
+    // --- GREEN TEST: Successful Read ---
+    it('should call the database and return a list of all inventory items', () => {
+        // ARRANGE
+        const mockInventory = [
+            { id: 'D-01', type: 'Laptop', status: 'Available' },
+            { id: 'D-02', type: 'Monitor', status: 'In Use' },
+        ];
+        // Mock the database function to return our sample data.
+        Database.getAllRows.mockReturnValue(mockInventory);
 
-    // ACT
-    const result = Controller.checkInventory();
+        // ACT
+        const result = Controller.checkInventory();
 
-    // ASSERT
-    // 1. Check that the result is the data we mocked.
-    expect(result).toEqual(mockInventory);
+        // ASSERT
+        // 1. Check that the result is the data we mocked.
+        expect(result).toEqual(mockInventory);
 
-    // 2. Check that the correct database function was called with the correct sheet name.
-    expect(Database.getAllRows).toHaveBeenCalledWith('IT_Inventory_Example');
-    expect(Database.getAllRows).toHaveBeenCalledTimes(1);
-  });
+        // 2. Check that the correct database function was called with the correct sheet name.
+        expect(Database.getAllRows).toHaveBeenCalledWith('IT_Inventory_Example');
+        expect(Database.getAllRows).toHaveBeenCalledTimes(1);
+    });
 });
 
 // =========================================================================
 // TEST SUITE: addTask
 // =========================================================================
 describe('addTask', () => {
-  it('should save a task, then call the Calendar and Email APIs', () => {
-    // ARRANGE
-    const inputData = {
-      title: 'Prepare Welcome Package',
-      owner: 'Max Mustermann',
-      dueDate: '2025-10-01'
-    };
-    const ownerEmail = 'max.mustermann@example.com';
-    const body = `Hello,\n\nA new task has been assigned to you:\n\nTask: ${inputData.title}\nDue Date: ${inputData.dueDate}`;
-    const subject = `New Task Assigned: ${inputData.title}`;
-    // ACT
-    const result = Controller.addTask(inputData);
+    it('should save a task, then call the Calendar and Email APIs', () => {
+        // ARRANGE
+        const inputData = {
+            title: 'Prepare Welcome Package',
+            owner: 'Max Mustermann',
+            dueDate: '2025-10-01'
+        };
+        const ownerEmail = 'max.mustermann@example.com';
+        const body = `Hello,\n\nA new task has been assigned to you:\n\nTask: ${inputData.title}\nDue Date: ${inputData.dueDate}`;
+        const subject = `New Task Assigned: ${inputData.title}`;
+        // ACT
+        const result = Controller.addTask(inputData);
 
-    // ASSERT
-    // 1. Verify the task was sent to the database.
-    expect(Database.appendRow).toHaveBeenCalledWith('Tasks', result);
+        // ASSERT
+        // 1. Verify the task was sent to the database.
+        expect(Database.appendRow).toHaveBeenCalledWith('Tasks', result);
 
-    // 2. Verify the Calendar API was called with the correct details.
-    expect(APIs.createCalendarEvent).toHaveBeenCalledWith(ownerEmail, result.title, result.due_date);
-    
-    // 3. Verify the Email API was called with the correct details.
-    expect(APIs.sendEmail).toHaveBeenCalledWith(ownerEmail, subject, body);
-  });
+        // 2. Verify the Calendar API was called with the correct details.
+        expect(APIs.createCalendarEvent).toHaveBeenCalledWith(ownerEmail, result.title, result.due_date);
+
+        // 3. Verify the Email API was called with the correct details.
+        expect(APIs.sendEmail).toHaveBeenCalledWith(ownerEmail, subject, body);
+    });
 });
+
+// =========================================================================
+// TEST SUITE: checkAndAssignInventory
+// =========================================================================
+describe('checkAndAssignInventory', () => {
+    // Define mock data for reuse
+    const MOCK_CASE = {
+        id: 'C-123',
+        full_name: 'Jane Doe',
+        location: 'Athens',
+        intern_starting_date: '2025-12-01',
+        assigned_devices: '[]' // Important for updateCaseField logic
+    };
+    const MOCK_LAPTOP = { id: 'podio_laptop_123' };
+    const MOCK_PHONE = { id: 'podio_phone_456' };
+    const MOCK_KEYS = { id: 'podio_key_789' };
+
+    beforeEach(() => {
+        // Set up mocks for the *external* dependencies
+        Database.getRowById.mockReturnValue(MOCK_CASE);
+        Database.updateCell.mockReturnValue(true); // Mock for updateCaseField
+    });
+
+
+
+    it('should assign all devices and create no tasks when all items are available', () => {
+        // ARRANGE
+        APIs.getAvailableDeviceFromPodio
+            .mockReturnValueOnce(MOCK_LAPTOP)
+            .mockReturnValueOnce(MOCK_PHONE);
+        APIs.getAvailableLogisticsFromPodio.mockReturnValue(MOCK_KEYS);
+
+        // ACT
+        const result = Controller.checkAndAssignInventory(MOCK_CASE.id);
+
+        // ASSERT
+        expect(APIs.assignDeviceInPodio).toHaveBeenCalledTimes(2);
+        expect(APIs.assignLogisticsInPodio).toHaveBeenCalledTimes(1);
+        expect(result).toEqual({ itTaskCreated: false, logisticsTaskCreated: false });
+    });
+
+    it('should create an IT task when a laptop is missing', () => {
+        // ARRANGE
+        APIs.getAvailableDeviceFromPodio
+            .mockReturnValueOnce(null)
+            .mockReturnValueOnce(MOCK_PHONE);
+        APIs.getAvailableLogisticsFromPodio.mockReturnValue(MOCK_KEYS);
+
+        // ACT
+        const result = Controller.checkAndAssignInventory(MOCK_CASE.id);
+
+        // ASSERT
+        expect(result).toEqual({ itTaskCreated: true, logisticsTaskCreated: false });
+    });
+
+    it('should create a logistics task if keys are missing', () => {
+        // ARRANGE
+        APIs.getAvailableDeviceFromPodio
+            .mockReturnValueOnce(MOCK_LAPTOP)
+            .mockReturnValueOnce(MOCK_PHONE);
+        APIs.getAvailableLogisticsFromPodio.mockReturnValue(null);
+
+        // ACT
+        const result = Controller.checkAndAssignInventory(MOCK_CASE.id);
+
+        // ASSERT
+                expect(result).toEqual({ itTaskCreated: false, logisticsTaskCreated: true });
+
+
+    });
+
+    it('should create two tasks when both IT equipment and keys are missing', () => {
+        // ARRANGE
+        APIs.getAvailableDeviceFromPodio.mockReturnValue(null);
+        APIs.getAvailableLogisticsFromPodio.mockReturnValue(null);
+
+        // ACT
+        let result = Controller.checkAndAssignInventory(MOCK_CASE.id);
+
+        // ASSERT
+        expect(result).toEqual({ itTaskCreated: true, logisticsTaskCreated: true });
+    });
+});
+

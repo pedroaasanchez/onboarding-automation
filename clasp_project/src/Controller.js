@@ -4,6 +4,8 @@
  * for the frontend (WebApp.gs) or triggers (Code.gs).
  */
 
+const { title } = require("process");
+
 const REQUIRED_DOCUMENTS = ["Bank Details", "Learning Agreement", "Intern Agreement"];
 
 /**
@@ -238,6 +240,88 @@ function checkInventory() {
     return getAllRows_('IT_Inventory_Example');
 }
 
+/**
+ * [PUBLIC] Updates a field for a specific onboarding case.
+ * Intelligently replaces string values or appends to array values.
+ * @param {string} caseId The ID of the case to update.
+ * @param {string} fieldName The header name of the field to update (e.g., 'assigned_devices').
+ * @param {any} newValue The new value to add or update.
+ * @returns {boolean} True if the update was successful.
+ */
+function updateCaseField(caseId, fieldName, newValue) {
+  const arrayFields = ['checklist', 'assigned_devices']; // Note: 'uploaded_documents' is handled by addDocument
+
+  if (arrayFields.includes(fieldName)) {
+    // APPEND LOGIC for array-type fields
+    const targetCase = getRowById_('OnboardingCases', caseId);
+    if (!targetCase) return false;
+    
+    let items = [];
+    const existingData = targetCase[fieldName];
+    if (existingData && existingData.length > 2) {
+      items = JSON.parse(existingData);
+    }
+    items.push(newValue);
+    const updatedJson = JSON.stringify(items);
+    return updateCell_('OnboardingCases', caseId, fieldName, updatedJson);
+  } else {
+    // REPLACE LOGIC for all other field types
+    return updateCell_('OnboardingCases', caseId, fieldName, newValue);
+  }
+}
+
+/**
+ * [PUBLIC] Checks inventory, assigns items, and creates tasks for missing items.
+ */
+function checkAndAssignInventory(caseId) {
+    const caseDetails = getRowById_('OnboardingCases', caseId);
+    if (!caseDetails) {
+        throw new Error(`Case with ID "${caseId}" not found.`);
+    }
+
+    const internName = caseDetails.full_name;
+    const location = caseDetails.location;
+    const actionsTaken = { itTaskCreated: false, logisticsTaskCreated: false };
+
+    // --- 1. Check IT Inventory ---
+    const availableLaptop = getAvailableDeviceFromPodio_('Laptop', location);
+    const availablePhone = getAvailableDeviceFromPodio_('Phone', location);
+
+    if (availableLaptop && availablePhone) {
+        assignDeviceInPodio_(availableLaptop.id, internName);
+        assignDeviceInPodio_(availablePhone.id, internName);
+        updateCaseField(caseId, 'assigned_devices', availableLaptop.id);
+        updateCaseField(caseId, 'assigned_devices', availablePhone.id);
+    } else {
+        const missingItems = [];
+        if (!availableLaptop) missingItems.push('Laptop');
+        if (!availablePhone) missingItems.push('Phone');
+        addTask({
+            title: `Missing IT equipment for ${internName}: ${missingItems.join(', ')}`,
+            owner: 'IT Admin',
+            dueDate: caseDetails.intern_starting_date,
+        });
+        actionsTaken.itTaskCreated = true;
+    }
+
+    // --- 2. Check Logistics Inventory ---
+    const availableKeys = getAvailableLogisticsFromPodio_('Keys', location);
+
+    if (availableKeys) {
+        assignLogisticsInPodio_(availableKeys.id, internName);
+    } else {
+            addTask({
+                title: `Missing Keys for ${internName}`,
+                owner: "Erika Musterfrau",
+                dueDate: caseDetails.intern_starting_date
+            });
+            actionsTaken.logisticsTaskCreated = true;
+    }
+    return actionsTaken;
+}
+
+
+
 module.exports = {
     getOnboardings,
     getOnboardingDetails,
@@ -247,5 +331,7 @@ module.exports = {
     submitDocumentForReview,
     addTask,
     processNewOnboardingCase,
-    checkInventory
+    checkInventory,
+    updateCaseField,
+    checkAndAssignInventory
 }

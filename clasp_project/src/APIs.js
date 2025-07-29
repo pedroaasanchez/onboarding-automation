@@ -67,8 +67,65 @@ function createCalendarEvent_(ownerEmail, title, date) {
   }
 }
 
+/**
+ * [PRIVATE] Gets the email addresses of all members in a Google Group.
+ * @param {string} groupEmail The email address of the Google Group.
+ * @returns {string[]} An array of member email addresses.
+ */
+function getRoleEmails_(groupEmail) {
+  try {
+    const group = GroupsApp.getGroupByEmail(groupEmail);
+    return group.getUsers().map(user => user.getEmail());
+  } catch (e) {
+    console.error(`Could not find group or members for ${groupEmail}: ${e.message}`);
+    return [];
+  }
+}
+
+/**
+ * [PRIVATE] Fetches an available IT device from Podio.
+ * @returns {Object|null} A device object or null.
+ */
+function getAvailableDeviceFromPodio_(type, location) {
+  // TODO: Implement UrlFetchApp call to Podio API.
+  console.log(`Checking Podio for available ${type} at ${location}`);
+  return null; // Default return
+}
+
+/**
+ * [PRIVATE] Assigns an IT device to an intern in Podio.
+ */
+function assignDeviceInPodio_(deviceId, internName) {
+  // TODO: Implement UrlFetchApp call to Podio API.
+  console.log(`Assigned IT device ${deviceId} to ${internName} in Podio.`);
+  return true;
+}
+
+/**
+ * [PRIVATE] Fetches an available logistics item (e.g., Keys) from Podio.
+ */
+function getAvailableLogisticsFromPodio_(type, location) {
+  // TODO: Implement UrlFetchApp call to Podio API.
+  console.log(`Checking Podio for available ${type} at ${location}`);
+  return null;
+}
+
+/**
+ * [PRIVATE] Assigns a logistics item to an intern in Podio.
+ */
+function assignLogisticsInPodio_(itemId, internName) {
+  // TODO: Implement UrlFetchApp call to Podio API.
+  console.log(`Assigned logistics item ${itemId} to ${internName} in Podio.`);
+  return true;
+}
+
 module.exports = {
     sendEmail: sendEmail_,
     saveFileToDrive: saveFileToDrive_,
-    createCalendarEvent: createCalendarEvent_
+    createCalendarEvent: createCalendarEvent_,
+    getRoleEmails: getRoleEmails_,
+    getAvailableDeviceFromPodio: getAvailableDeviceFromPodio_,
+    assignDeviceInPodio: assignDeviceInPodio_,
+    assignLogisticsInPodio: assignLogisticsInPodio_,
+    getAvailableLogisticsFromPodio: getAvailableLogisticsFromPodio_
 }
