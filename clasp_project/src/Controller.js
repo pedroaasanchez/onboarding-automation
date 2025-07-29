@@ -4,12 +4,14 @@
  * for the frontend (WebApp.gs) or triggers (Code.gs).
  */
 
+const REQUIRED_DOCUMENTS = ["Bank Details", "Learning Agreement", "Intern Agreement"];
+
 /**
  * [PUBLIC] Gets a simple list of all onboarding cases.
  * @returns {Array<Object>} An array of onboarding case objects.
  */
 function getOnboardings() {
-  return getAllRows_('OnboardingCases');
+    return getAllRows_('OnboardingCases');
 }
 
 /**
@@ -21,7 +23,8 @@ function getOnboardingDetails(caseId) {
   const caseDetails = getRowById_('OnboardingCases', caseId);
   if (!caseDetails) return null;
 
-  // Business Logic: Populate the checklist with full task objects.
+  // --- This logic remains the same ---
+  // Populate the checklist with full task objects.
   if (caseDetails.checklist && caseDetails.checklist.length > 2) {
     const taskIds = JSON.parse(caseDetails.checklist);
     const allTasks = getAllRows_('Tasks');
@@ -29,8 +32,8 @@ function getOnboardingDetails(caseId) {
   } else {
     caseDetails.checklist = [];
   }
-  
-  // Business Logic: Populate assigned devices with full device objects.
+
+  // Populate assigned devices with full device objects.
   if (caseDetails.assigned_devices && caseDetails.assigned_devices.length > 2) {
     const deviceIds = JSON.parse(caseDetails.assigned_devices);
     const allDevices = getAllRows_('IT_Inventory_Example');
@@ -38,13 +41,25 @@ function getOnboardingDetails(caseId) {
   } else {
     caseDetails.assigned_devices = [];
   }
-  
-  // Business Logic: Convert document IDs to full URLs.
-  if (caseDetails.uploaded_documents && caseDetails.uploaded_documents.length > 2) {
-    const docIds = JSON.parse(caseDetails.uploaded_documents);
-    caseDetails.uploaded_documents = docIds.map(id => `https://drive.google.com/file/d/${id}`);
+
+  // --- UPDATED LOGIC for Document Checklist ---
+  // The old "uploaded_documents" logic is removed.
+  // The new logic parses the checklist object and builds URLs from file IDs.
+  if (caseDetails.document_checklist && caseDetails.document_checklist.length > 2) {
+    const checklist = JSON.parse(caseDetails.document_checklist);
+    // Loop through each required document (e.g., "Bank Details") in the checklist.
+    for (const docName in checklist) {
+      const docInfo = checklist[docName];
+      if (docInfo.fileId) {
+        // If a fileId exists, convert it to a full URL.
+        docInfo.fileUrl = `https://drive.google.com/file/d/${docInfo.fileId}`;
+      } else {
+        docInfo.fileUrl = null;
+      }
+    }
+    caseDetails.document_checklist = checklist;
   } else {
-    caseDetails.uploaded_documents = [];
+    caseDetails.document_checklist = {};
   }
 
   return caseDetails;
@@ -55,16 +70,16 @@ function getOnboardingDetails(caseId) {
  * @returns {Array<Object>} An array of inventory items.
  */
 function getPodioInventory() {
-  // For now, it gets data from the local sheet. In the future, you can swap this
-  // line with a call to your `APIs.gs` file without changing any other code.
-  return getAllRows_('IT_Inventory_Example');
+    // For now, it gets data from the local sheet. In the future, you can swap this
+    // line with a call to your `APIs.gs` file without changing any other code.
+    return getAllRows_('IT_Inventory_Example');
 }
 
 /**
  * [PUBLIC] Updates the status of a task.
  */
 function updateTaskStatus(taskId, newStatus) {
-  return updateCell_('Tasks', taskId, 'status', newStatus);
+    return updateCell_('Tasks', taskId, 'status', newStatus);
 }
 
 /**
@@ -72,104 +87,110 @@ function updateTaskStatus(taskId, newStatus) {
  * @returns {Object} The full case object that was created.
  */
 function addCase(caseData) {
-  const mandatoryFields = {
-    firstName: caseData.firstName,
-    lastName: caseData.lastName,
-    privateEmail: caseData.privateEmail,
-    internStartingDate: caseData.internStartingDate
-  };
-  for (const [field, value] of Object.entries(mandatoryFields)) {
-    if (!value) throw new Error(`Mandatory field "${field}" is missing.`);
-  }
+    const mandatoryFields = {
+        firstName: caseData.firstName,
+        lastName: caseData.lastName,
+        privateEmail: caseData.privateEmail,
+        internStartingDate: caseData.internStartingDate
+    };
+    for (const [field, value] of Object.entries(mandatoryFields)) {
+        if (!value) throw new Error(`Mandatory field "${field}" is missing.`);
+    }
 
-  const newCase = {
-    id: `C-${Date.now()}`,
-    first_name: caseData.firstName,
-    last_name: caseData.lastName,
-    full_name: `${caseData.firstName} ${caseData.lastName}`,
-    private_email: caseData.privateEmail,
-    iban: caseData.iban || '',
-    status: 'In Vorbereitung',
-    intern_starting_date: caseData.internStartingDate,
-    supervisor: caseData.supervisor || '',
-    checklist: '[]',
-    assigned_devices: '[]',
-    notes: caseData.notes || '',
-    uploaded_documents: '[]'
-  };
+    const documentChecklist = {};
+    REQUIRED_DOCUMENTS.forEach(docName => {
+        documentChecklist[docName] = { status: "missing", fileId: null };
+    });
 
-  appendRow_('OnboardingCases', newCase);
-  return newCase;
+    const newCase = {
+        id: `C-${Date.now()}`,
+        first_name: caseData.firstName,
+        last_name: caseData.lastName,
+        full_name: `${caseData.firstName} ${caseData.lastName}`,
+        private_email: caseData.privateEmail,
+        iban: caseData.iban || '',
+        status: 'In Vorbereitung',
+        intern_starting_date: caseData.internStartingDate,
+        supervisor: caseData.supervisor || '',
+        checklist: '[]',
+        assigned_devices: '[]',
+        notes: caseData.notes || '',
+        uploaded_documents: '[]',
+        document_checklist: JSON.stringify(documentChecklist)
+    };
+
+    appendRow_('OnboardingCases', newCase);
+    return newCase;
 }
 
 /**
- * [PUBLIC] Appends a new document ID to a case's record.
+ * [PUBLIC] Submits a document for a case, updating the checklist status.
+ * @param {string} caseId The ID of the case.
+ * @param {string} documentName The type of document being submitted (e.g., "Bank Details").
+ * @param {string} documentId The new Google Drive file ID.
+ * @returns {boolean} True if successful.
+ * @throws {Error} If the document is not in a submittable state.
  */
-function addDocument(caseId, documentId) {
+function submitDocumentForReview(caseId, documentName, documentId) {
   const targetCase = getRowById_('OnboardingCases', caseId);
-  if (!targetCase) return false;
-  
-  let docIds = [];
-  if (targetCase.uploaded_documents && targetCase.uploaded_documents.length > 2) {
-    docIds = JSON.parse(targetCase.uploaded_documents);
+  if (!targetCase) {
+    throw new Error(`Case with ID "${caseId}" not found.`);
   }
-  docIds.push(documentId);
-  const updatedDocsJson = JSON.stringify(docIds);
+  
+  // 1. READ the current checklist.
+  const checklist = JSON.parse(targetCase.document_checklist || '{}');
+  const documentState = checklist[documentName];
 
-  return updateCell_('OnboardingCases', caseId, 'uploaded_documents', updatedDocsJson);
+  if (!documentState) {
+    throw new Error(`"${documentName}" is not a required document for this case.`);
+  }
+
+  // 2. CHECK the current status.
+  if (documentState.status === 'submitted_for_review' || documentState.status === 'approved') {
+    throw new Error(`Cannot submit "${documentName}"; its status is already "${documentState.status}".`);
+  }
+
+  // 3. PREPARE the new value.
+  documentState.status = 'submitted_for_review';
+  documentState.fileId = documentId;
+  const updatedChecklistJson = JSON.stringify(checklist);
+
+  // 4. WRITE the new value using our central helper.
+  return updateCell_('OnboardingCases', caseId, 'document_checklist', updatedChecklistJson);
 }
 
 /**
  * [PUBLIC] Adds a new task after validating and preparing the data.
  */
 function addTask(taskData) {
-  const mandatoryFields = { owner: taskData.owner, dueDate: taskData.dueDate };
-  for (const [field, value] of Object.entries(mandatoryFields)) {
-    if (!value) throw new Error(`Mandatory field "${field}" is missing.`);
-  }
+    const mandatoryFields = { owner: taskData.owner, dueDate: taskData.dueDate };
+    for (const [field, value] of Object.entries(mandatoryFields)) {
+        if (!value) throw new Error(`Mandatory field "${field}" is missing.`);
+    }
 
-  const newTask = {
-    id: `T-${Date.now()}`,
-    owner: taskData.owner,
-    due_date: taskData.dueDate,
-    status: 'Pending'
-  };
+    const newTask = {
+        id: `T-${Date.now()}`,
+        owner: taskData.owner,
+        due_date: taskData.dueDate,
+        status: 'Pending'
+    };
 
-  appendRow_('Tasks', newTask);
-  return newTask;
-}
-
- /**
- * [PUBLIC] High-level function to process a new onboarding case from a form.
- * This is the main entry point for the process.
- */
-function processNewOnboardingCase(caseData) {
-  // First, call the existing addCase logic to create the case object.
-  const newCase = addCase(caseData);
-
-  // After the case is successfully created, send the welcome email.
-  sendWelcomeEmail_(newCase.private_email, newCase.first_name);
-
-  return newCase;
+    appendRow_('Tasks', newTask);
+    return newTask;
 }
 
 /**
- * [PUBLIC] Handles the business logic for uploading a file and assigning it to a case.
- * @param {string} caseId The ID of the case.
- * @param {Blob} fileBlob The file blob object from a form or trigger.
- * @returns {boolean} True if successful.
- */
-function uploadAndAssignDocument(caseId, fileBlob) {
-  // 1. Call the API layer to save the file and get its ID.
-  const newFileId = saveFileToDrive_(caseId, fileBlob);
+* [PUBLIC] High-level function to process a new onboarding case from a form.
+* This is the main entry point for the process.
+*/
+function processNewOnboardingCase(caseData) {
+    // First, call the existing addCase logic to create the case object.
+    const newCase = addCase(caseData);
 
-  if (!newFileId) {
-    console.error(`Failed to save file for case ${caseId}`);
-    return false;
-  }
+    // After the case is successfully created, send the welcome email.
+    sendWelcomeEmail_(newCase.private_email, newCase.first_name);
 
-  // 2. Call the existing database logic to append the new ID to the record.
-  return addDocument(caseId, newFileId);
+    return newCase;
 }
 
 module.exports = {
@@ -178,8 +199,7 @@ module.exports = {
     getPodioInventory,
     updateTaskStatus,
     addCase,
-    addDocument,
+    submitDocumentForReview,
     addTask,
     processNewOnboardingCase,
-    uploadAndAssignDocument
 }
