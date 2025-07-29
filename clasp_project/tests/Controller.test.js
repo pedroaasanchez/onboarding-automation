@@ -12,8 +12,9 @@ jest.mock("../src/Database", () => ({
 
 //Mock the API module. 
 jest.mock("../src/APIs", () => ({
-    sendWelcomeEmail: jest.fn(),
+    sendEmail: jest.fn(),
     saveFileToDrive: jest.fn(),
+    createCalendarEvent: jest.fn(),
 }), { virtual: true });
 
 
@@ -36,8 +37,9 @@ beforeEach(() => {
     global.appendRow_ = Database.appendRow;
 
     //Database
-    global.sendWelcomeEmail_ = APIs.sendWelcomeEmail;
+    global.sendEmail_ = APIs.sendEmail;
     global.saveFileToDrive_ = APIs.saveFileToDrive;
+    global.createCalendarEvent_ = APIs.createCalendarEvent;
 });
 
 // =========================================================================
@@ -197,6 +199,8 @@ describe('processNewOnboardingCase', () => {
             privateEmail: 'jane.doe@example.com',
             internStartingDate: '2025-10-01'
         };
+        const expectedSubject = `Welcome Aboard, ${caseData.firstName}!`;
+        const expectedBody = `Hi ${caseData.firstName},\n\nWelcome to the team! We're excited for you to start on ${caseData.internStartingDate}.`;
 
         // ACT: Call the high-level business logic function.
         const newCase = Controller.processNewOnboardingCase(caseData);
@@ -209,8 +213,8 @@ describe('processNewOnboardingCase', () => {
         expect(Database.appendRow).toHaveBeenCalledWith('OnboardingCases', newCase);
 
         // 3. Verify that the APIs module was called to send the email.
-        expect(APIs.sendWelcomeEmail).toHaveBeenCalledTimes(1);
-        expect(APIs.sendWelcomeEmail).toHaveBeenCalledWith(newCase.private_email, newCase.first_name);
+        expect(APIs.sendEmail).toHaveBeenCalledTimes(1);
+        expect(APIs.sendEmail).toHaveBeenCalledWith(newCase.private_email, expectedSubject, expectedBody);
     });
 });
 
@@ -239,5 +243,34 @@ describe('checkInventory', () => {
     // 2. Check that the correct database function was called with the correct sheet name.
     expect(Database.getAllRows).toHaveBeenCalledWith('IT_Inventory_Example');
     expect(Database.getAllRows).toHaveBeenCalledTimes(1);
+  });
+});
+
+// =========================================================================
+// TEST SUITE: addTask
+// =========================================================================
+describe('addTask', () => {
+  it('should save a task, then call the Calendar and Email APIs', () => {
+    // ARRANGE
+    const inputData = {
+      title: 'Prepare Welcome Package',
+      owner: 'Max Mustermann',
+      dueDate: '2025-10-01'
+    };
+    const ownerEmail = 'max.mustermann@example.com';
+    const body = `Hello,\n\nA new task has been assigned to you:\n\nTask: ${inputData.title}\nDue Date: ${inputData.dueDate}`;
+    const subject = `New Task Assigned: ${inputData.title}`;
+    // ACT
+    const result = Controller.addTask(inputData);
+
+    // ASSERT
+    // 1. Verify the task was sent to the database.
+    expect(Database.appendRow).toHaveBeenCalledWith('Tasks', result);
+
+    // 2. Verify the Calendar API was called with the correct details.
+    expect(APIs.createCalendarEvent).toHaveBeenCalledWith(ownerEmail, result.title, result.due_date);
+    
+    // 3. Verify the Email API was called with the correct details.
+    expect(APIs.sendEmail).toHaveBeenCalledWith(ownerEmail, subject, body);
   });
 });

@@ -6,18 +6,14 @@
 
 const ROOT_FOLDER_NAME = 'Onboarding Cases';
 
-
 /**
- * Sends a standardized welcome email to a new intern.
- * @param {string} recipientEmail The email address of the recipient.
- * @param {string} firstName The first name of the intern.
+ * [PRIVATE] Sends an email using the GmailApp service.
+ * @param {string} recipient The recipient's email address.
+ * @param {string} subject The subject of the email.
+ * @param {string} body The body of the email.
  */
-function sendWelcomeEmail_(recipientEmail, firstName) {
-  const subject = 'Welcome!';
-  const body = `Hi ${firstName},\n\nWelcome aboard! We're excited to have you.`;
-  
-  // This is the actual call to the Gmail API.
-  GmailApp.sendEmail(recipientEmail, subject, body);
+function sendEmail_(recipient, subject, body) {
+  GmailApp.sendEmail(recipient, subject, body);
 }
 
 /**
@@ -52,7 +48,27 @@ function saveFileToDrive_(caseId, fileBlob) {
   }
 }
 
+/**
+ * [PRIVATE] Creates an all-day event in a user's calendar.
+ * @param {string} ownerEmail The email of the calendar owner.
+ * @param {string} title The title of the event.
+ * @param {Date} date The date of the event.
+ */
+function createCalendarEvent_(ownerEmail, title, date) {
+  try {
+    const calendar = CalendarApp.getCalendarById(ownerEmail);
+    if (calendar) {
+      calendar.createAllDayEvent(title, date);
+    } else {
+      console.warn(`Could not find calendar for ${ownerEmail}`);
+    }
+  } catch (e) {
+    console.error(`Failed to create calendar event for ${ownerEmail}: ${e.message}`);
+  }
+}
+
 module.exports = {
-    sendWelcomeEmail: sendWelcomeEmail_,
-    saveFileToDrive: saveFileToDrive_
+    sendEmail: sendEmail_,
+    saveFileToDrive: saveFileToDrive_,
+    createCalendarEvent: createCalendarEvent_
 }

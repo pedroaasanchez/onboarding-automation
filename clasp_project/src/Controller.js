@@ -20,49 +20,49 @@ function getOnboardings() {
  * @returns {Object|null} A fully populated object for the onboarding case.
  */
 function getOnboardingDetails(caseId) {
-  const caseDetails = getRowById_('OnboardingCases', caseId);
-  if (!caseDetails) return null;
+    const caseDetails = getRowById_('OnboardingCases', caseId);
+    if (!caseDetails) return null;
 
-  // --- This logic remains the same ---
-  // Populate the checklist with full task objects.
-  if (caseDetails.checklist && caseDetails.checklist.length > 2) {
-    const taskIds = JSON.parse(caseDetails.checklist);
-    const allTasks = getAllRows_('Tasks');
-    caseDetails.checklist = allTasks.filter(task => taskIds.includes(task.id));
-  } else {
-    caseDetails.checklist = [];
-  }
-
-  // Populate assigned devices with full device objects.
-  if (caseDetails.assigned_devices && caseDetails.assigned_devices.length > 2) {
-    const deviceIds = JSON.parse(caseDetails.assigned_devices);
-    const allDevices = getAllRows_('IT_Inventory_Example');
-    caseDetails.assigned_devices = allDevices.filter(device => deviceIds.includes(device.id));
-  } else {
-    caseDetails.assigned_devices = [];
-  }
-
-  // --- UPDATED LOGIC for Document Checklist ---
-  // The old "uploaded_documents" logic is removed.
-  // The new logic parses the checklist object and builds URLs from file IDs.
-  if (caseDetails.document_checklist && caseDetails.document_checklist.length > 2) {
-    const checklist = JSON.parse(caseDetails.document_checklist);
-    // Loop through each required document (e.g., "Bank Details") in the checklist.
-    for (const docName in checklist) {
-      const docInfo = checklist[docName];
-      if (docInfo.fileId) {
-        // If a fileId exists, convert it to a full URL.
-        docInfo.fileUrl = `https://drive.google.com/file/d/${docInfo.fileId}`;
-      } else {
-        docInfo.fileUrl = null;
-      }
+    // --- This logic remains the same ---
+    // Populate the checklist with full task objects.
+    if (caseDetails.checklist && caseDetails.checklist.length > 2) {
+        const taskIds = JSON.parse(caseDetails.checklist);
+        const allTasks = getAllRows_('Tasks');
+        caseDetails.checklist = allTasks.filter(task => taskIds.includes(task.id));
+    } else {
+        caseDetails.checklist = [];
     }
-    caseDetails.document_checklist = checklist;
-  } else {
-    caseDetails.document_checklist = {};
-  }
 
-  return caseDetails;
+    // Populate assigned devices with full device objects.
+    if (caseDetails.assigned_devices && caseDetails.assigned_devices.length > 2) {
+        const deviceIds = JSON.parse(caseDetails.assigned_devices);
+        const allDevices = getAllRows_('IT_Inventory_Example');
+        caseDetails.assigned_devices = allDevices.filter(device => deviceIds.includes(device.id));
+    } else {
+        caseDetails.assigned_devices = [];
+    }
+
+    // --- UPDATED LOGIC for Document Checklist ---
+    // The old "uploaded_documents" logic is removed.
+    // The new logic parses the checklist object and builds URLs from file IDs.
+    if (caseDetails.document_checklist && caseDetails.document_checklist.length > 2) {
+        const checklist = JSON.parse(caseDetails.document_checklist);
+        // Loop through each required document (e.g., "Bank Details") in the checklist.
+        for (const docName in checklist) {
+            const docInfo = checklist[docName];
+            if (docInfo.fileId) {
+                // If a fileId exists, convert it to a full URL.
+                docInfo.fileUrl = `https://drive.google.com/file/d/${docInfo.fileId}`;
+            } else {
+                docInfo.fileUrl = null;
+            }
+        }
+        caseDetails.document_checklist = checklist;
+    } else {
+        caseDetails.document_checklist = {};
+    }
+
+    return caseDetails;
 }
 
 /**
@@ -132,50 +132,84 @@ function addCase(caseData) {
  * @throws {Error} If the document is not in a submittable state.
  */
 function submitDocumentForReview(caseId, documentName, documentId) {
-  const targetCase = getRowById_('OnboardingCases', caseId);
-  if (!targetCase) {
-    throw new Error(`Case with ID "${caseId}" not found.`);
-  }
-  
-  // 1. READ the current checklist.
-  const checklist = JSON.parse(targetCase.document_checklist || '{}');
-  const documentState = checklist[documentName];
-
-  if (!documentState) {
-    throw new Error(`"${documentName}" is not a required document for this case.`);
-  }
-
-  // 2. CHECK the current status.
-  if (documentState.status === 'submitted_for_review' || documentState.status === 'approved') {
-    throw new Error(`Cannot submit "${documentName}"; its status is already "${documentState.status}".`);
-  }
-
-  // 3. PREPARE the new value.
-  documentState.status = 'submitted_for_review';
-  documentState.fileId = documentId;
-  const updatedChecklistJson = JSON.stringify(checklist);
-
-  // 4. WRITE the new value using our central helper.
-  return updateCell_('OnboardingCases', caseId, 'document_checklist', updatedChecklistJson);
-}
-
-/**
- * [PUBLIC] Adds a new task after validating and preparing the data.
- */
-function addTask(taskData) {
-    const mandatoryFields = { owner: taskData.owner, dueDate: taskData.dueDate };
-    for (const [field, value] of Object.entries(mandatoryFields)) {
-        if (!value) throw new Error(`Mandatory field "${field}" is missing.`);
+    const targetCase = getRowById_('OnboardingCases', caseId);
+    if (!targetCase) {
+        throw new Error(`Case with ID "${caseId}" not found.`);
     }
 
+    // 1. READ the current checklist.
+    const checklist = JSON.parse(targetCase.document_checklist || '{}');
+    const documentState = checklist[documentName];
+
+    if (!documentState) {
+        throw new Error(`"${documentName}" is not a required document for this case.`);
+    }
+
+    // 2. CHECK the current status.
+    if (documentState.status === 'submitted_for_review' || documentState.status === 'approved') {
+        throw new Error(`Cannot submit "${documentName}"; its status is already "${documentState.status}".`);
+    }
+
+    // 3. PREPARE the new value.
+    documentState.status = 'submitted_for_review';
+    documentState.fileId = documentId;
+    const updatedChecklistJson = JSON.stringify(checklist);
+
+    // 4. WRITE the new value using our central helper.
+    return updateCell_('OnboardingCases', caseId, 'document_checklist', updatedChecklistJson);
+}
+
+// A simple map to look up user emails. In a real app, this might come from another sheet or the Directory API.
+const OWNER_EMAIL_MAP = {
+    'Max Mustermann': 'max.mustermann@example.com',
+    'Erika Musterfrau': 'erika.musterfrau@example.com',
+    'IT Admin': 'it.admin@example.com'
+};
+
+/**
+ * [PUBLIC] Adds a new task, creates a calendar event, and sends a notification.
+ * @param {Object} taskData An object containing the new task's data.
+ * - Required properties: title, owner, dueDate.
+ * @returns {Object} The full task object that was created.
+ */
+function addTask(taskData) {
+    // 1. Validate mandatory fields.
+    const mandatoryFields = {
+        title: taskData.title,
+        owner: taskData.owner,
+        dueDate: taskData.dueDate
+    };
+    for (const [field, value] of Object.entries(mandatoryFields)) {
+        if (!value) {
+            throw new Error(`Mandatory field "${field}" is missing.`);
+        }
+    }
+
+    // 2. Prepare the task object and save it to the database.
     const newTask = {
         id: `T-${Date.now()}`,
+        title: taskData.title, // Added title
         owner: taskData.owner,
-        due_date: taskData.dueDate,
+        due_date: new Date(taskData.dueDate), // Ensure this is a Date object
         status: 'Pending'
     };
-
     appendRow_('Tasks', newTask);
+
+    // 3. Trigger API calls after successful creation.
+    const ownerEmail = OWNER_EMAIL_MAP[newTask.owner];
+    if (ownerEmail) {
+        // Create an event in the owner's calendar
+        createCalendarEvent_(ownerEmail, newTask.title, newTask.due_date);
+
+        const subject = `New Task Assigned: ${newTask.title}`;
+        const formattedDate = newTask.due_date.toISOString().split('T')[0];
+
+        const body = `Hello,\n\nA new task has been assigned to you:\n\nTask: ${newTask.title}\nDue Date: ${formattedDate}`;
+
+        // Send notification Email to owner.
+        sendEmail_(ownerEmail, subject, body);
+    }
+
     return newTask;
 }
 
@@ -187,8 +221,10 @@ function processNewOnboardingCase(caseData) {
     // First, call the existing addCase logic to create the case object.
     const newCase = addCase(caseData);
 
-    // After the case is successfully created, send the welcome email.
-    sendWelcomeEmail_(newCase.private_email, newCase.first_name);
+    const subject = `Welcome Aboard, ${newCase.first_name}!`;
+    const body = `Hi ${newCase.first_name},\n\nWelcome to the team! We're excited for you to start on ${newCase.intern_starting_date}.`;
+
+    sendEmail_(newCase.private_email, subject, body);
 
     return newCase;
 }
@@ -199,7 +235,7 @@ function processNewOnboardingCase(caseData) {
  * @returns {Array<Object>} A list of all inventory items.
  */
 function checkInventory() {
-  return getAllRows_('IT_Inventory_Example');
+    return getAllRows_('IT_Inventory_Example');
 }
 
 module.exports = {
