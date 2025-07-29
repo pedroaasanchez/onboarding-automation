@@ -11,7 +11,10 @@ jest.mock("../src/Database", () => ({
 }), { virtual: true });
 
 //Mock the API module. 
-jest.mock("../src/APIs", () => ({ sendWelcomeEmail: jest.fn() }), { virtual: true });
+jest.mock("../src/APIs", () => ({ 
+    sendWelcomeEmail: jest.fn(),
+    saveFileToDrive: jest.fn(),
+ }), { virtual: true });
 
 
 // Import the mocked modules to control their behaviour.
@@ -33,7 +36,8 @@ beforeEach(() => {
   global.appendRow_ = Database.appendRow;
 
   //Database
-  global.sendWelcomeEmail = APIs.sendWelcomeEmail;
+  global.sendWelcomeEmail_ = APIs.sendWelcomeEmail;
+  global.saveFileToDrive_ = APIs.saveFileToDrive;
 });
 
 // =========================================================================
@@ -210,5 +214,39 @@ describe('processNewOnboardingCase', () => {
     // 3. Verify that the APIs module was called to send the email.
     expect(APIs.sendWelcomeEmail).toHaveBeenCalledTimes(1);
     expect(APIs.sendWelcomeEmail).toHaveBeenCalledWith(newCase.private_email, newCase.first_name);
+  });
+});
+
+// =========================================================================
+// TEST SUITE: uploadAndAssignDocument
+// =========================================================================
+describe('uploadAndAssignDocument', () => {
+  it('should save a file via the API and add the new ID to the case in the database', () => {
+    // ARRANGE
+    const caseId = 'C-123';
+    const mockFileBlob = { name: 'contract.pdf', bytes: [1,2,3] };
+    const newFileId = 'mock_file_id_12345';
+
+    // 1. Mock the API layer to return a fake file ID.
+    APIs.saveFileToDrive.mockReturnValue(newFileId);
+    
+    // 2. Mock the Database layer's read-and-write operations.
+    const rawCase = { id: caseId, uploaded_documents: '["old_file_id"]' };
+    Database.getRowById.mockReturnValue(rawCase);
+    Database.updateCell.mockReturnValue(true);
+
+    // ACT: Call the high-level controller function.
+    const result = Controller.uploadAndAssignDocument(caseId, mockFileBlob);
+
+    // ASSERT
+    // 1. Verify the API was called correctly to save the file.
+    expect(APIs.saveFileToDrive).toHaveBeenCalledWith(caseId, mockFileBlob);
+
+    // 2. Verify the Database was called correctly to append the new ID.
+    const expectedJson = '["old_file_id","mock_file_id_12345"]';
+    expect(Database.updateCell).toHaveBeenCalledWith('OnboardingCases', caseId, 'uploaded_documents', expectedJson);
+
+    // 3. Verify the final return value.
+    expect(result).toBe(true);
   });
 });

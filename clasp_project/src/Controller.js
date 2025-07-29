@@ -148,9 +148,28 @@ function processNewOnboardingCase(caseData) {
   const newCase = addCase(caseData);
 
   // After the case is successfully created, send the welcome email.
-  sendWelcomeEmail(newCase.private_email, newCase.first_name);
+  sendWelcomeEmail_(newCase.private_email, newCase.first_name);
 
   return newCase;
+}
+
+/**
+ * [PUBLIC] Handles the business logic for uploading a file and assigning it to a case.
+ * @param {string} caseId The ID of the case.
+ * @param {Blob} fileBlob The file blob object from a form or trigger.
+ * @returns {boolean} True if successful.
+ */
+function uploadAndAssignDocument(caseId, fileBlob) {
+  // 1. Call the API layer to save the file and get its ID.
+  const newFileId = saveFileToDrive_(caseId, fileBlob);
+
+  if (!newFileId) {
+    console.error(`Failed to save file for case ${caseId}`);
+    return false;
+  }
+
+  // 2. Call the existing database logic to append the new ID to the record.
+  return addDocument(caseId, newFileId);
 }
 
 module.exports = {
@@ -161,5 +180,6 @@ module.exports = {
     addCase,
     addDocument,
     addTask,
-    processNewOnboardingCase
+    processNewOnboardingCase,
+    uploadAndAssignDocument
 }
