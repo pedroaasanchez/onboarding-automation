@@ -1,0 +1,174 @@
+// Import the Controller, which is the module we are now testing.
+const Controller = require("../src/Controller");
+
+// Mock the entire Database module. Jest will replace all its functions with empty mocks.
+jest.mock("../src/Database", () => ({
+  getAllRows: jest.fn(),
+  getRowById: jest.fn(),
+  updateCell: jest.fn(),
+  appendRow: jest.fn(),
+  deleteRow: jest.fn(),
+}), { virtual: true });
+
+// Import the mocked database so we can control its behavior in our tests.
+const Database = require("../src/Database");
+
+// This block runs before each test, placing our mocked database functions
+// into the global scope so the Controller can find them.
+beforeEach(() => {
+  // Reset mocks to ensure a clean state for every test.
+  jest.clearAllMocks();
+
+  // Manually attach the mocked Database functions to the global object.
+  global.getAllRows_ = Database.getAllRows;
+  global.getRowById_ = Database.getRowById;
+  global.updateCell_ = Database.updateCell;
+  global.appendRow_ = Database.appendRow;
+});
+
+// =========================================================================
+// TEST SUITE: getOnboardingDetails
+// =========================================================================
+describe('getOnboardingDetails', () => {
+
+  beforeEach(() => {
+    // Reset mocks before each test to ensure a clean state.
+    jest.clearAllMocks();
+  });
+
+  // --- GREEN TEST: Full Data Population ---
+  it('should call the database and assemble a complete case object', () => {
+    // ARRANGE:
+    // 1. Mock the raw case data returned by the database.
+    const rawCase = { id: 'C-123', checklist: '["T-01"]', assigned_devices: '["D-01"]', uploaded_documents: '["file123"]' };
+    Database.getRowById.mockReturnValue(rawCase);
+    
+    // 2. Mock the related data returned by the database.
+    const mockTasks = [{ id: 'T-01', status: 'Pending' }];
+    const mockDevices = [{ id: 'D-01', type: 'Laptop' }];
+    Database.getAllRows.mockImplementation(sheetName => {
+      if (sheetName === 'Tasks') return mockTasks;
+      if (sheetName === 'IT_Inventory_Example') return mockDevices;
+      return [];
+    });
+
+    // 3. Define the final, assembled object we expect.
+    const expectedDetails = {
+      id: 'C-123',
+      checklist: [{ id: 'T-01', status: 'Pending' }],
+      assigned_devices: [{ id: 'D-01', type: 'Laptop' }],
+      uploaded_documents: ['https://drive.google.com/file/d/file123']
+    };
+
+    // ACT
+    const result = Controller.getOnboardingDetails('C-123');
+
+    // ASSERT
+    // Check that the controller correctly assembled the final object.
+    expect(result).toEqual(expectedDetails);
+    // Check that the correct database functions were called.
+    expect(Database.getRowById).toHaveBeenCalledWith('OnboardingCases', 'C-123');
+  });
+
+  // --- RED TEST: Case Not Found ---
+  it('should return null if the database returns null for the case', () => {
+    // ARRANGE: Mock the database to return null.
+    Database.getRowById.mockReturnValue(null);
+
+    // ACT
+    const result = Controller.getOnboardingDetails('C-999');
+
+    // ASSERT
+    expect(result).toBeNull();
+  });
+});
+
+
+// =========================================================================
+// TEST SUITE: addCase
+// =========================================================================
+describe('addCase', () => {
+  
+  beforeEach(() => jest.clearAllMocks());
+
+  // --- GREEN TEST: Successful Creation ---
+  it('should prepare a new case object and pass it to the database', () => {
+    // ARRANGE
+    const inputData = { firstName: 'Jane', lastName: 'Doe', privateEmail: 'jane@test.com', internStartingDate: '2025-01-01' };
+
+    // ACT
+    const result = Controller.addCase(inputData);
+
+    // ASSERT
+    // 1. Check that the controller created the object correctly before saving.
+    expect(result.id).toMatch(/^C-\d+$/);
+    expect(result.full_name).toBe('Jane Doe');
+    expect(result.status).toBe('In Vorbereitung');
+    
+    // 2. Check that the controller called the database with the correct arguments.
+    expect(Database.appendRow).toHaveBeenCalledTimes(1);
+    expect(Database.appendRow).toHaveBeenCalledWith('OnboardingCases', result);
+  });
+
+  // --- RED TEST: Missing Mandatory Field ---
+  it('should throw an error and not call the database if data is missing', () => {
+    // ARRANGE
+    const incompleteData = { firstName: 'Jane', lastName: 'Doe' };
+
+    // ACT & ASSERT
+    expect(() => Controller.addCase(incompleteData)).toThrow('Mandatory field "privateEmail" is missing.');
+    expect(Database.appendRow).not.toHaveBeenCalled();
+  });
+});
+
+
+// =========================================================================
+// TEST SUITE: addDocument
+// =========================================================================
+describe('addDocument', () => {
+  
+  beforeEach(() => jest.clearAllMocks());
+
+  // --- GREEN TEST: Appending to an existing list ---
+  it('should read, update, and write the document list', () => {
+    // ARRANGE
+    const rawCase = { id: 'C-123', uploaded_documents: '["file1"]' };
+    Database.getRowById.mockReturnValue(rawCase); // Mock the read operation
+    Database.updateCell.mockReturnValue(true); // Mock the write operation
+
+    // ACT
+    const result = Controller.addDocument('C-123', 'file2');
+
+    // ASSERT
+    expect(result).toBe(true);
+    // Check that the controller called the database with the correctly updated JSON string.
+    expect(Database.updateCell).toHaveBeenCalledWith('OnboardingCases', 'C-123', 'uploaded_documents', '["file1","file2"]');
+  });
+
+  // --- EDGE CASE: Adding to an empty list ---
+  it('should create a new list if one does not exist', () => {
+    // ARRANGE
+    const rawCase = { id: 'C-123', uploaded_documents: '[]' };
+    Database.getRowById.mockReturnValue(rawCase);
+    Database.updateCell.mockReturnValue(true);
+
+    // ACT
+    Controller.addDocument('C-123', 'file1');
+
+    // ASSERT
+    expect(Database.updateCell).toHaveBeenCalledWith('OnboardingCases', 'C-123', 'uploaded_documents', '["file1"]');
+  });
+
+  // --- RED TEST: Case Not Found ---
+  it('should return false if the case ID is not found', () => {
+    // ARRANGE
+    Database.getRowById.mockReturnValue(null);
+
+    // ACT
+    const result = Controller.addDocument('C-999', 'file1');
+
+    // ASSERT
+    expect(result).toBe(false);
+    expect(Database.updateCell).not.toHaveBeenCalled();
+  });
+});
