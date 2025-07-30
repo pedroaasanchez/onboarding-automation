@@ -2,7 +2,6 @@
  * @file This file contains the Data Access Layer.
  * It is responsible for all low-level CRUD (Create, Read, Update, Delete)
  * operations on the Google Sheet. It contains no business logic.
- * IMPORTANT: BLOCK "module.exports = ..." MUST BE COMMENTED OUT BEFORE RUNNING FILE IN GAS
  */
 
 /**
@@ -11,7 +10,7 @@
  * @returns {Array<Object>} An array of objects representing the rows.
  * @throws {Error} If the sheet is not found or is invalid.
  */
-function getAllRows_(sheetName) {
+export function getAllRows_(sheetName) {
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
   if (!sheet) throw new Error(`Sheet with name "${sheetName}" not found.`);
   const values = sheet.getDataRange().getValues();
@@ -33,7 +32,7 @@ function getAllRows_(sheetName) {
  * @param {string} recordId The ID of the row to find.
  * @returns {Object|null} The found row as an object, or null.
  */
-function getRowById_(sheetName, recordId) {
+export function getRowById_(sheetName, recordId) {
   const allRows = getAllRows_(sheetName);
   return allRows.find(row => row.id === recordId) || null;
 }
@@ -46,7 +45,7 @@ function getRowById_(sheetName, recordId) {
  * @param {any} newValue The new value to write to the cell.
  * @returns {boolean} True if the update was successful, false otherwise.
  */
-function updateCell_(sheetName, recordId, fieldToUpdate, newValue) {
+export function updateCell_(sheetName, recordId, fieldToUpdate, newValue) {
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
   if (!sheet) return false;
   const data = sheet.getDataRange().getValues();
@@ -70,7 +69,7 @@ function updateCell_(sheetName, recordId, fieldToUpdate, newValue) {
  * @param {string} sheetName The name of the sheet to append to.
  * @param {Object} dataObject The object containing the data for the new row.
  */
-function appendRow_(sheetName, dataObject) {
+export function appendRow_(sheetName, dataObject) {
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
   if (!sheet) throw new Error(`Sheet "${sheetName}" not found.`);
   const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
@@ -84,7 +83,7 @@ function appendRow_(sheetName, dataObject) {
  * @param {string} recordId The id of the record to be deleted
  * @returns true if successful, false otherwise
  */
-function deleteRow_(sheetName, recordId) {
+export function deleteRow_(sheetName, recordId) {
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
   if (!sheet) return false;
   const data = sheet.getDataRange().getValues();
@@ -101,14 +100,3 @@ function deleteRow_(sheetName, recordId) {
   }
   return false;
 }
-
-// =========================================================================
-// IMPORTANT: FOR TESTING ONLY! COMMENT OUT BEFORE DEPLOYMENT!!!
-// =========================================================================
-module.exports = { 
-  getAllRows: getAllRows_,
-  getRowById: getRowById_,
-  updateCell: updateCell_,
-  appendRow: appendRow_,
-  deleteRow: deleteRow_
-};

@@ -12,9 +12,9 @@ global.SpreadsheetApp = {
 };
 
 // =========================================================================
-// TEST SUITE: getAllRows
+// TEST SUITE: getAllRows_
 // =========================================================================
-describe('getAllRows', () => {
+describe('getAllRows_', () => {
   // --- GREEN TEST: Successful Read ---
   it('should return an array of JSON objects for a valid sheet', () => {
     // ARRANGE
@@ -25,7 +25,7 @@ describe('getAllRows', () => {
     const expected = [{ id: '1', name: 'Alice' }, { id: '2', name: 'Bob' }];
 
     // ACT
-    const result = db.getAllRows('MySheet');
+    const result = db.getAllRows_('MySheet');
 
     // ASSERT
     expect(result).toEqual(expected);
@@ -37,7 +37,7 @@ describe('getAllRows', () => {
     mockGetSheetByName = jest.fn().mockReturnValue(null);
 
     // ACT & ASSERT
-    expect(() => db.getAllRows('NonExistentSheet')).toThrow('Sheet with name "NonExistentSheet" not found.');
+    expect(() => db.getAllRows_('NonExistentSheet')).toThrow('Sheet with name "NonExistentSheet" not found.');
   });
 
   // --- EDGE CASE: Header Only ---
@@ -49,7 +49,7 @@ describe('getAllRows', () => {
     });
 
     // ACT
-    const result = db.getAllRows('EmptySheet');
+    const result = db.getAllRows_('EmptySheet');
 
     // ASSERT
     expect(result).toEqual([]);
@@ -58,9 +58,9 @@ describe('getAllRows', () => {
 
 
 // =========================================================================
-// TEST SUITE: getRowById
+// TEST SUITE: getRowById_
 // =========================================================================
-describe('getRowById', () => {
+describe('getRowById_', () => {
   // --- GREEN TEST: Successful Find ---
   it('should return the correct object when the ID is found', () => {
     // ARRANGE
@@ -71,7 +71,7 @@ describe('getRowById', () => {
     const expected = { id: '2', name: 'Bob' };
     
     // ACT
-    const result = db.getRowById('MySheet', '2');
+    const result = db.getRowById_('MySheet', '2');
 
     // ASSERT
     expect(result).toEqual(expected);
@@ -86,7 +86,7 @@ describe('getRowById', () => {
     });
 
     // ACT
-    const result = db.getRowById('MySheet', '99');
+    const result = db.getRowById_('MySheet', '99');
 
     // ASSERT
     expect(result).toBeNull();
@@ -98,15 +98,15 @@ describe('getRowById', () => {
     mockGetSheetByName = jest.fn().mockReturnValue(null);
 
     // ACT & ASSERT
-    expect(() => db.getRowById('NonExistentSheet', '1')).toThrow('Sheet with name "NonExistentSheet" not found.');
+    expect(() => db.getRowById_('NonExistentSheet', '1')).toThrow('Sheet with name "NonExistentSheet" not found.');
   });
 });
 
 
 // =========================================================================
-// TEST SUITE: updateCell
+// TEST SUITE: updateCell_
 // =========================================================================
-describe('updateCell', () => {
+describe('updateCell_', () => {
   let mockSetValue;
   let mockGetRange;
 
@@ -125,7 +125,7 @@ describe('updateCell', () => {
     });
 
     // ACT
-    const result = db.updateCell('MySheet', '1', 'status', 'Done');
+    const result = db.updateCell_('MySheet', '1', 'status', 'Done');
 
     // ASSERT
     expect(result).toBe(true);
@@ -143,7 +143,7 @@ describe('updateCell', () => {
     });
 
     // ACT
-    const result = db.updateCell('MySheet', '99', 'status', 'Done');
+    const result = db.updateCell_('MySheet', '99', 'status', 'Done');
 
     // ASSERT
     expect(result).toBe(false);
@@ -160,7 +160,7 @@ describe('updateCell', () => {
     });
 
     // ACT
-    const result = db.updateCell('MySheet', '1', 'non_existent_field', 'Done');
+    const result = db.updateCell_('MySheet', '1', 'non_existent_field', 'Done');
 
     // ASSERT
     expect(result).toBe(false);
@@ -170,16 +170,16 @@ describe('updateCell', () => {
 
 
 // =========================================================================
-// TEST SUITE: appendRow
+// TEST SUITE: appendRow_
 // =========================================================================
-describe('appendRow', () => {
-  let mockAppendRow;
+describe('appendRow_', () => {
+  let mockappendRow;
 
   beforeEach(() => {
-    mockAppendRow = jest.fn();
+    mockappendRow = jest.fn();
     const headers = ['id', 'name', 'status'];
     mockGetSheetByName = jest.fn().mockReturnValue({
-      appendRow: mockAppendRow,
+      appendRow: mockappendRow,
       getRange: () => ({ getValues: () => [headers] }),
       getLastColumn: () => headers.length,
     });
@@ -191,11 +191,11 @@ describe('appendRow', () => {
     const newRecord = { name: 'Charlie', id: '3', status: 'New' };
 
     // ACT
-    db.appendRow('MySheet', newRecord);
+    db.appendRow_('MySheet', newRecord);
 
     // ASSERT
-    expect(mockAppendRow).toHaveBeenCalledTimes(1);
-    expect(mockAppendRow).toHaveBeenCalledWith(['3', 'Charlie', 'New']);
+    expect(mockappendRow).toHaveBeenCalledTimes(1);
+    expect(mockappendRow).toHaveBeenCalledWith(['3', 'Charlie', 'New']);
   });
 
   // --- RED TEST: Sheet Not Found ---
@@ -204,7 +204,7 @@ describe('appendRow', () => {
     mockGetSheetByName = jest.fn().mockReturnValue(null);
     
     // ACT & ASSERT
-    expect(() => db.appendRow('BadSheet', {})).toThrow('Sheet "BadSheet" not found.');
+    expect(() => db.appendRow_('BadSheet', {})).toThrow('Sheet "BadSheet" not found.');
   });
 
   // --- EDGE CASE: Partial Data ---
@@ -213,22 +213,22 @@ describe('appendRow', () => {
     const partialRecord = { id: '4', status: 'Partial' }; // 'name' is missing
 
     // ACT
-    db.appendRow('MySheet', partialRecord);
+    db.appendRow_('MySheet', partialRecord);
 
     // ASSERT
-    expect(mockAppendRow).toHaveBeenCalledWith(['4', '', 'Partial']);
+    expect(mockappendRow).toHaveBeenCalledWith(['4', '', 'Partial']);
   });
 });
 
 
 // =========================================================================
-// TEST SUITE: deleteRow
+// TEST SUITE: deleteRow_
 // =========================================================================
-describe('deleteRow', () => {
-  let mockDeleteRow;
+describe('deleteRow_', () => {
+  let mockdeleteRow;
 
   beforeEach(() => {
-    mockDeleteRow = jest.fn();
+    mockdeleteRow = jest.fn();
   });
 
   // --- GREEN TEST: Successful Deletion ---
@@ -237,16 +237,16 @@ describe('deleteRow', () => {
     const mockData = [['id'], ['1'], ['2'], ['3']];
     mockGetSheetByName = jest.fn().mockReturnValue({
       getDataRange: () => ({ getValues: () => [...mockData] }),
-      deleteRow: mockDeleteRow,
+      deleteRow: mockdeleteRow,
     });
 
     // ACT
-    const result = db.deleteRow('MySheet', '2');
+    const result = db.deleteRow_('MySheet', '2');
 
     // ASSERT
     expect(result).toBe(true);
-    expect(mockDeleteRow).toHaveBeenCalledTimes(1);
-    expect(mockDeleteRow).toHaveBeenCalledWith(3); // '2' is in row 3 of the sheet
+    expect(mockdeleteRow).toHaveBeenCalledTimes(1);
+    expect(mockdeleteRow).toHaveBeenCalledWith(3); // '2' is in row 3 of the sheet
   });
 
   // --- RED TEST: Record ID Not Found ---
@@ -255,15 +255,15 @@ describe('deleteRow', () => {
     const mockData = [['id'], ['1']];
     mockGetSheetByName = jest.fn().mockReturnValue({
       getDataRange: () => ({ getValues: () => [...mockData] }),
-      deleteRow: mockDeleteRow,
+      deleteRow_: mockdeleteRow,
     });
 
     // ACT
-    const result = db.deleteRow('MySheet', '99');
+    const result = db.deleteRow_('MySheet', '99');
 
     // ASSERT
     expect(result).toBe(false);
-    expect(mockDeleteRow).not.toHaveBeenCalled();
+    expect(mockdeleteRow).not.toHaveBeenCalled();
   });
 
   // --- RED TEST: Sheet Not Found ---
@@ -272,7 +272,7 @@ describe('deleteRow', () => {
     mockGetSheetByName = jest.fn().mockReturnValue(null);
 
     // ACT
-    const result = db.deleteRow('BadSheet', '1');
+    const result = db.deleteRow_('BadSheet', '1');
 
     // ASSERT
     expect(result).toBe(false);

@@ -23,6 +23,7 @@ yarn-error.log*
 
 #node
 /node_modules/
+/*/node_modules/
 
 # VS Code
 .vscode/

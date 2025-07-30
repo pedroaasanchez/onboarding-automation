@@ -13,9 +13,9 @@ global.CalendarApp = {
 };
 
 // =========================================================================
-// TEST SUITE: sendEmail
+// TEST SUITE: sendEmail_
 // =========================================================================
-describe('sendEmail', () => {
+describe('sendEmail_', () => {
   beforeEach(() => jest.clearAllMocks());
 
   // --- GREEN TEST: Successful Send ---
@@ -26,7 +26,7 @@ describe('sendEmail', () => {
     const body = 'Test Body';
 
     // ACT
-    APIs.sendEmail(recipient, subject, body);
+    APIs.sendEmail_(recipient, subject, body);
 
     // ASSERT
     expect(GmailApp.sendEmail).toHaveBeenCalledTimes(1);
@@ -36,9 +36,9 @@ describe('sendEmail', () => {
 
 
 // =========================================================================
-// TEST SUITE: saveFileToDrive
+// TEST SUITE: saveFileToDrive_
 // =========================================================================
-describe('saveFileToDrive', () => {
+describe('saveFileToDrive_', () => {
   let mockFile, mockCaseFolder, mockRootFolder;
 
   beforeEach(() => {
@@ -69,7 +69,7 @@ describe('saveFileToDrive', () => {
     mockRootFolder.getFoldersByName.mockReturnValue({ hasNext: () => true, next: () => mockCaseFolder });
 
     // ACT
-    const fileId = APIs.saveFileToDrive(caseId, fileBlob);
+    const fileId = APIs.saveFileToDrive_(caseId, fileBlob);
 
     // ASSERT
     expect(DriveApp.getFoldersByName).toHaveBeenCalledWith('Onboarding Cases');
@@ -91,7 +91,7 @@ describe('saveFileToDrive', () => {
     mockRootFolder.getFoldersByName.mockReturnValue({ hasNext: () => false });
 
     // ACT
-    const fileId = APIs.saveFileToDrive(caseId, fileBlob);
+    const fileId = APIs.saveFileToDrive_(caseId, fileBlob);
 
     // ASSERT
     expect(mockRootFolder.createFolder).toHaveBeenCalledWith(caseId); // Should CREATE a new folder
@@ -106,7 +106,7 @@ describe('saveFileToDrive', () => {
     DriveApp.getFoldersByName.mockReturnValue({ hasNext: () => false });
 
     // ACT
-    const fileId = APIs.saveFileToDrive('C-789', {});
+    const fileId = APIs.saveFileToDrive_('C-789', {});
 
     // ASSERT
     expect(fileId).toBeNull();
@@ -116,9 +116,9 @@ describe('saveFileToDrive', () => {
 
 
 // =========================================================================
-// TEST SUITE: createCalendarEvent
+// TEST SUITE: createCalendarEvent_
 // =========================================================================
-describe('createCalendarEvent', () => {
+describe('createCalendarEvent_', () => {
   let mockCalendar;
 
   beforeEach(() => {
@@ -135,7 +135,7 @@ describe('createCalendarEvent', () => {
     CalendarApp.getCalendarById.mockReturnValue(mockCalendar);
 
     // ACT
-    APIs.createCalendarEvent(email, title, date);
+    APIs.createCalendarEvent_(email, title, date);
 
     // ASSERT
     expect(CalendarApp.getCalendarById).toHaveBeenCalledWith(email);
@@ -150,7 +150,7 @@ describe('createCalendarEvent', () => {
 
     // ACT & ASSERT
     // We expect the function to run without crashing.
-    expect(() => APIs.createCalendarEvent('bad@email.com', 'title', new Date())).not.toThrow();
+    expect(() => APIs.createCalendarEvent_('bad@email.com', 'title', new Date())).not.toThrow();
     // And we expect that no attempt was made to create an event.
     expect(mockCalendar.createAllDayEvent).not.toHaveBeenCalled();
   });

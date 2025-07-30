@@ -1,13 +1,9 @@
 /**
- * IMPORTANT: BLOCK "module.exports = ..." MUST BE COMMENTED OUT BEFORE RUNNING FILE IN GAS
- */
-
-/**
  * This function runs when a user submits the Google Form.
  * It parses the form data and passes it to the database function.
  * @param {Object} e The event object from the form submission trigger.
  */
-function onFormSubmit(e) {
+export function onFormSubmit(e) {
   try {
     //TODO debug
     // e.namedValues is an object like: {'First Name': ['John'], 'Last Name': ['Doe']}

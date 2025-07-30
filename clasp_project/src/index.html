@@ -35,12 +35,12 @@
       return;
     }
 
-    cases.forEach(function(case) {
+    cases.forEach(function(c) {
       let row = '<tr>';
-      row += '<td>' + case.id + '</td>';
-      row += '<td>' + case.full_name + '</td>';
-      row += '<td>' + case.status + '</td>';
-      row += '<td>' + new Date(case.intern_starting_date).toLocaleDateString('de-DE') + '</td>';
+      row += '<td>' + c.id + '</td>';
+      row += '<td>' + c.full_name + '</td>';
+      row += '<td>' + c.status + '</td>';
+      row += '<td>' + new Date(c.intern_starting_date).toLocaleDateString('de-DE') + '</td>';
       row += '</tr>';
       tableBody.innerHTML += row;
     });

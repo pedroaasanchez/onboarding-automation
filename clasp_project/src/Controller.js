@@ -2,18 +2,16 @@
  * @file This file contains the Control/Service Layer.
  * It is responsible for all business logic and acts as the main API
  * for the frontend (WebApp.gs) or triggers (Code.gs).
- * IMPORTANT: BLOCK "module.exports = ..." MUST BE COMMENTED OUT BEFORE RUNNING FILE IN GAS
  */
 
-const { title } = require("process");
 
-const REQUIRED_DOCUMENTS = ["Bank Details", "Learning Agreement", "Intern Agreement"];
+export const REQUIRED_DOCUMENTS = ["Bank Details", "Learning Agreement", "Intern Agreement"];
 
 /**
  * [PUBLIC] Gets a simple list of all onboarding cases.
  * @returns {Array<Object>} An array of onboarding case objects.
  */
-function getOnboardings() {
+export function getOnboardings() {
     return getAllRows_('OnboardingCases');
 }
 
@@ -22,7 +20,7 @@ function getOnboardings() {
  * @param {String} caseId The ID of the case to find.
  * @returns {Object|null} A fully populated object for the onboarding case.
  */
-function getOnboardingDetails(caseId) {
+export function getOnboardingDetails(caseId) {
     const caseDetails = getRowById_('OnboardingCases', caseId);
     if (!caseDetails) return null;
 
@@ -72,7 +70,7 @@ function getOnboardingDetails(caseId) {
  * [PUBLIC] Fetches inventory. This is the place to decide whether to use a local sheet or an external API.
  * @returns {Array<Object>} An array of inventory items.
  */
-function getPodioInventory() {
+export function getPodioInventory() {
     // For now, it gets data from the local sheet. In the future, you can swap this
     // line with a call to your `APIs.gs` file without changing any other code.
     return getAllRows_('IT_Inventory_Example');
@@ -81,7 +79,7 @@ function getPodioInventory() {
 /**
  * [PUBLIC] Updates the status of a task.
  */
-function updateTaskStatus(taskId, newStatus) {
+export function updateTaskStatus(taskId, newStatus) {
     return updateCell_('Tasks', taskId, 'status', newStatus);
 }
 
@@ -89,7 +87,7 @@ function updateTaskStatus(taskId, newStatus) {
  * [PUBLIC] Adds a new case after validating and preparing the data.
  * @returns {Object} The full case object that was created.
  */
-function addCase(caseData) {
+export function addCase(caseData) {
     const mandatoryFields = {
         firstName: caseData.firstName,
         lastName: caseData.lastName,
@@ -134,7 +132,7 @@ function addCase(caseData) {
  * @returns {boolean} True if successful.
  * @throws {Error} If the document is not in a submittable state.
  */
-function submitDocumentForReview(caseId, documentName, documentId) {
+export function submitDocumentForReview(caseId, documentName, documentId) {
     const targetCase = getRowById_('OnboardingCases', caseId);
     if (!targetCase) {
         throw new Error(`Case with ID "${caseId}" not found.`);
@@ -163,7 +161,7 @@ function submitDocumentForReview(caseId, documentName, documentId) {
 }
 
 // A simple map to look up user emails. In a real app, this might come from another sheet or the Directory API.
-const OWNER_EMAIL_MAP = {
+export const OWNER_EMAIL_MAP = {
     'Max Mustermann': 'max.mustermann@example.com',
     'Erika Musterfrau': 'erika.musterfrau@example.com',
     'IT Admin': 'it.admin@example.com'
@@ -175,7 +173,7 @@ const OWNER_EMAIL_MAP = {
  * - Required properties: title, owner, dueDate.
  * @returns {Object} The full task object that was created.
  */
-function addTask(taskData) {
+export function addTask(taskData) {
     // 1. Validate mandatory fields.
     const mandatoryFields = {
         title: taskData.title,
@@ -220,7 +218,7 @@ function addTask(taskData) {
 * [PUBLIC] High-level function to process a new onboarding case from a form.
 * This is the main entry point for the process.
 */
-function processNewOnboardingCase(caseData) {
+export function processNewOnboardingCase(caseData) {
     // First, call the existing addCase logic to create the case object.
     const newCase = addCase(caseData);
 
@@ -237,7 +235,7 @@ function processNewOnboardingCase(caseData) {
  * This is the designated function to later be switched to a Podio API call.
  * @returns {Array<Object>} A list of all inventory items.
  */
-function checkInventory() {
+export function checkInventory() {
     return getAllRows_('IT_Inventory_Example');
 }
 
@@ -249,7 +247,7 @@ function checkInventory() {
  * @param {any} newValue The new value to add or update.
  * @returns {boolean} True if the update was successful.
  */
-function updateCaseField(caseId, fieldName, newValue) {
+export function updateCaseField(caseId, fieldName, newValue) {
   const arrayFields = ['checklist', 'assigned_devices']; // Note: 'uploaded_documents' is handled by addDocument
 
   if (arrayFields.includes(fieldName)) {
@@ -274,7 +272,7 @@ function updateCaseField(caseId, fieldName, newValue) {
 /**
  * [PUBLIC] Checks inventory, assigns items, and creates tasks for missing items.
  */
-function checkAndAssignInventory(caseId) {
+export function checkAndAssignInventory(caseId) {
     const caseDetails = getRowById_('OnboardingCases', caseId);
     if (!caseDetails) {
         throw new Error(`Case with ID "${caseId}" not found.`);
@@ -319,22 +317,4 @@ function checkAndAssignInventory(caseId) {
             actionsTaken.logisticsTaskCreated = true;
     }
     return actionsTaken;
-}
-
-
-// =========================================================================
-// IMPORTANT: FOR TESTING ONLY! COMMENT OUT BEFORE DEPLOYMENT!!!
-// =========================================================================
-module.exports = {
-    getOnboardings,
-    getOnboardingDetails,
-    getPodioInventory,
-    updateTaskStatus,
-    addCase,
-    submitDocumentForReview,
-    addTask,
-    processNewOnboardingCase,
-    checkInventory,
-    updateCaseField,
-    checkAndAssignInventory
 }
