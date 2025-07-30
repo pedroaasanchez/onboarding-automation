@@ -1,0 +1,13 @@
+# Ignore all test files and directories
+**/*.test.js
+**/tests/
+
+# Ignore Node.js dependencies
+node_modules/
+
+# Ignore local configuration files
+package.json
+package-lock.json
+jest.config.js
+.gitignore
+.claspignore
