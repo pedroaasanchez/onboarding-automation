@@ -9,6 +9,7 @@ export default {
     file: 'dist/Code.js',
     format: 'iife', // The format required by GAS
     name: 'exports',
+    footer: 'Object.assign(this, exports);',
   },
   plugins: [
     nodeResolve(), // Helps Rollup find npm packages
@@ -16,7 +17,8 @@ export default {
     googleAppsScript(), // Handles making functions global for GAS
     copy({
       targets: [
-        { src: 'appsscript.json', dest: 'dist/' }
+        { src: 'appsscript.json', dest: 'dist/' },
+        { src: 'src/index.html', dest: 'dist/' }
       ]
     }),
   ],
