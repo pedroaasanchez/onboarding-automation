@@ -2,6 +2,7 @@
  * @file This file contains the Control/Service Layer.
  * It is responsible for all business logic and acts as the main API
  * for the frontend (WebApp.gs) or triggers (Code.gs).
+ * IMPORTANT: BLOCK "module.exports = ..." MUST BE COMMENTED OUT BEFORE RUNNING FILE IN GAS
  */
 
 const { title } = require("process");
@@ -321,7 +322,9 @@ function checkAndAssignInventory(caseId) {
 }
 
 
-
+// =========================================================================
+// IMPORTANT: FOR TESTING ONLY! COMMENT OUT BEFORE DEPLOYMENT!!!
+// =========================================================================
 module.exports = {
     getOnboardings,
     getOnboardingDetails,

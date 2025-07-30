@@ -1,0 +1,53 @@
+<h1>Onboarding Dashboard</h1>
+<table>
+  <thead>
+    <tr>
+      <th>Vorgangs-ID</th>
+      <th>Name</th>
+      <th>Status</th>
+      <th>Startdatum</th>
+    </tr>
+  </thead>
+  <tbody id="dashboard-table-body">
+    </tbody>
+    <script>
+  /**
+   * Wird ausgeführt, wenn die Seite geladen ist.
+   * Startet den Prozess zum Laden der Onboarding-Daten.
+   */
+  window.addEventListener('load', function() {
+    google.script.run
+      .withSuccessHandler(populateTable) // Diese Funktion wird bei Erfolg aufgerufen
+      .withFailureHandler(showError)      // Diese bei einem Fehler
+      .getOnboardingCases();             // Deine Backend-Funktion
+  });
+
+  /**
+   * Füllt die Tabelle mit den Daten, die vom Backend kommen.
+   * @param {Array<Object>} cases - Ein Array mit den Onboarding-Objekten.
+   */
+  function populateTable(cases) {
+    const tableBody = document.getElementById('dashboard-table-body');
+    tableBody.innerHTML = ''; // Leert die Tabelle zuerst
+
+    if (cases.length === 0) {
+      tableBody.innerHTML = '<tr><td colspan="4">Keine aktiven Fälle gefunden.</td></tr>';
+      return;
+    }
+
+    cases.forEach(function(case) {
+      let row = '<tr>';
+      row += '<td>' + case.id + '</td>';
+      row += '<td>' + case.full_name + '</td>';
+      row += '<td>' + case.status + '</td>';
+      row += '<td>' + new Date(case.intern_starting_date).toLocaleDateString('de-DE') + '</td>';
+      row += '</tr>';
+      tableBody.innerHTML += row;
+    });
+  }
+
+  function showError(error) {
+    alert('Fehler beim Laden der Daten: ' + error.message);
+  }
+</script>
+</table>

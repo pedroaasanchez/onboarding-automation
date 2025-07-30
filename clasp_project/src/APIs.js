@@ -2,6 +2,7 @@
  * @file This file contains the API Abstraction Layer.
  * It is responsible for all direct communication with external or
  * Google Workspace APIs (Gmail, Drive, Podio, etc.).
+ * IMPORTANT: BLOCK "module.exports = ..." MUST BE COMMENTED OUT BEFORE RUNNING FILE IN GAS
  */
 
 const ROOT_FOLDER_NAME = 'Onboarding Cases';
@@ -119,6 +120,9 @@ function assignLogisticsInPodio_(itemId, internName) {
   return true;
 }
 
+// =========================================================================
+// IMPORTANT: FOR TESTING ONLY! COMMENT OUT BEFORE DEPLOYMENT!!!
+// =========================================================================
 module.exports = {
     sendEmail: sendEmail_,
     saveFileToDrive: saveFileToDrive_,

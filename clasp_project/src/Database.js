@@ -2,6 +2,7 @@
  * @file This file contains the Data Access Layer.
  * It is responsible for all low-level CRUD (Create, Read, Update, Delete)
  * operations on the Google Sheet. It contains no business logic.
+ * IMPORTANT: BLOCK "module.exports = ..." MUST BE COMMENTED OUT BEFORE RUNNING FILE IN GAS
  */
 
 /**
@@ -101,7 +102,9 @@ function deleteRow_(sheetName, recordId) {
   return false;
 }
 
-// Export functions as public
+// =========================================================================
+// IMPORTANT: FOR TESTING ONLY! COMMENT OUT BEFORE DEPLOYMENT!!!
+// =========================================================================
 module.exports = { 
   getAllRows: getAllRows_,
   getRowById: getRowById_,
