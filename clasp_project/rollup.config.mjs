@@ -9,7 +9,7 @@ export default {
     file: 'dist/Code.js',
     format: 'iife', // The format required by GAS
     name: 'exports',
-    footer: 'Object.assign(this, exports);',
+    footer: 'Object.assign(globalThis, exports);',
   },
   plugins: [
     nodeResolve(), // Helps Rollup find npm packages
@@ -18,7 +18,8 @@ export default {
     copy({
       targets: [
         { src: 'appsscript.json', dest: 'dist/' },
-        { src: 'src/index.html', dest: 'dist/' }
+        { src: 'src/index.html', dest: 'dist/' },
+        { src: 'src/Triggers.js', dest: 'dist/' }
       ]
     }),
   ],

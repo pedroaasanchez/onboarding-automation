@@ -20,7 +20,7 @@
     google.script.run
       .withSuccessHandler(populateTable) // Diese Funktion wird bei Erfolg aufgerufen
       .withFailureHandler(showError)      // Diese bei einem Fehler
-      .getOnboardingCases();             // Deine Backend-Funktion
+      .getOnboardings();             // Deine Backend-Funktion
   });
 
   /**

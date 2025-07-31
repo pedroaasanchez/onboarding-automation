@@ -92,7 +92,8 @@ export function addCase(caseData) {
         firstName: caseData.firstName,
         lastName: caseData.lastName,
         privateEmail: caseData.privateEmail,
-        internStartingDate: caseData.internStartingDate
+        internStartingDate: caseData.internStartingDate,
+        office: caseData.office
     };
     for (const [field, value] of Object.entries(mandatoryFields)) {
         if (!value) throw new Error(`Mandatory field "${field}" is missing.`);
@@ -117,7 +118,8 @@ export function addCase(caseData) {
         assigned_devices: '[]',
         notes: caseData.notes || '',
         uploaded_documents: '[]',
-        document_checklist: JSON.stringify(documentChecklist)
+        document_checklist: JSON.stringify(documentChecklist),
+        office: caseData.office
     };
 
     appendRow_('OnboardingCases', newCase);
