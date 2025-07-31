@@ -9,10 +9,25 @@ export const REQUIRED_DOCUMENTS = ["Bank Details", "Learning Agreement", "Intern
 
 /**
  * [PUBLIC] Gets a simple list of all onboarding cases.
- * @returns {Array<Object>} An array of onboarding case objects.
+ * @returns {Array<Object>} A cleaned array of onboarding case objects.
  */
 export function getOnboardings() {
-    return getAllRows_('OnboardingCases');
+  try {
+    const allCases = getAllRows_('OnboardingCases');
+
+    const sanitizedCases = allCases.map(caseObject => {
+      if (caseObject.intern_starting_date instanceof Date) {
+        caseObject.intern_starting_date = caseObject.intern_starting_date.toISOString();
+      }
+      return caseObject;
+    });
+    
+    return sanitizedCases;
+
+  } catch (e) {
+    console.error(`Error in getOnboardings: ${e.message}`);
+    return [];
+  }
 }
 
 /**

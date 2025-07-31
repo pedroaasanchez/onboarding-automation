@@ -1,54 +1,232 @@
-<h1>Onboarding Dashboard</h1>
-<a href="https://docs.google.com/forms/d/e/1FAIpQLSc_J2Yhaxsniyq0CQF6eDCqG3ZOhnVAns1BiTXNC_-1geRYtA/viewform?usp=dialog" target="_blank">Neuen Onboarding-Fall anlegen</a>
-<table>
-  <thead>
-    <tr>
-      <th>Vorgangs-ID</th>
-      <th>Name</th>
-      <th>Status</th>
-      <th>Startdatum</th>
-    </tr>
-  </thead>
-  <tbody id="dashboard-table-body">
-    </tbody>
-    <script>
-  /**
-   * Wird ausgeführt, wenn die Seite geladen ist.
-   * Startet den Prozess zum Laden der Onboarding-Daten.
-   */
-  window.addEventListener('load', function() {
-    google.script.run
-      .withSuccessHandler(populateTable) // Diese Funktion wird bei Erfolg aufgerufen
-      .withFailureHandler(showError)      // Diese bei einem Fehler
-      .getOnboardings();             // Deine Backend-Funktion
-  });
+<!DOCTYPE html>
+<html>
 
-  /**
-   * Füllt die Tabelle mit den Daten, die vom Backend kommen.
-   * @param {Array<Object>} cases - Ein Array mit den Onboarding-Objekten.
-   */
-  function populateTable(cases) {
-    const tableBody = document.getElementById('dashboard-table-body');
-    tableBody.innerHTML = ''; // Leert die Tabelle zuerst
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Tailwind CSS for styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <title>Onboarding Dashboard</title>
+  <style>
+    /* Use the Inter font family */
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    /* Custom styles for table interactivity */
+    .sortable-header {
+      cursor: pointer;
+      user-select: none;
+    }
+    .sortable-header:hover {
+      background-color: #f9fafb; /* gray-50 */
+    }
+    .clickable-row {
+      cursor: pointer;
+    }
+    .clickable-row:hover {
+      background-color: #f9fafb; /* gray-50 */
+    }
+  </style>
+</head>
 
-    if (cases.length === 0) {
-      tableBody.innerHTML = '<tr><td colspan="4">Keine aktiven Fälle gefunden.</td></tr>';
-      return;
+<body class="bg-gray-100 text-gray-800">
+
+  <div class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+    <!-- Header Section -->
+    <header class="flex items-center justify-between pb-6 border-b border-gray-200">
+      <div class="flex items-center gap-4">
+        <!-- NGO Logo Placeholder (SVG) - Color updated to red -->
+        <svg class="w-10 h-10 text-red-700" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0012 9.75c-2.551 0-5.056.2-7.5.582V21M3 21h18M12 6.75h.008v.008H12V6.75z" />
+        </svg>
+        <h1 class="text-2xl sm:text-3xl font-bold text-gray-900">Onboarding Dashboard</h1>
+      </div>
+    </header>
+
+    <main class="mt-6">
+      <!-- Top Control Bar -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <!-- Welcome Message -->
+        <div class="md:col-span-1 text-gray-600">
+          Welcome, <span id="user-name" class="font-medium">loading...</span>
+        </div>
+
+        <!-- Search Bar -->
+        <div class="md:col-span-1">
+          <div class="relative">
+            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <svg class="w-5 h-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+              </svg>
+            </div>
+            <!-- Focus ring color updated to red -->
+            <input type="search" id="search-bar" class="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-red-600 focus:border-red-600 sm:text-sm" placeholder="Search cases...">
+          </div>
+        </div>
+
+        <!-- New Case Button -->
+        <div class="md:col-span-1 flex justify-end">
+          <!-- Button colors updated to red and white -->
+          <a href="https://docs.google.com/forms/d/e/1FAIpQLSc_J2Yhaxsniyq0CQF6eDCqG3ZOhnVAns1BiTXNC_-1geRYtA/viewform?usp=dialog" target="_blank" class="inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors">
+            <svg class="w-5 h-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            New Onboarding Case
+          </a>
+        </div>
+      </div>
+
+      <!-- Onboarding Table -->
+      <div class="bg-white shadow-md rounded-lg overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+              <tr>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header" data-sort="id">Case ID</th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header" data-sort="full_name">Full Name</th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header" data-sort="office">Office</th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header" data-sort="supervisor">Supervisor</th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header" data-sort="status">Status</th>
+              </tr>
+            </thead>
+            <tbody id="dashboard-table-body" class="bg-white divide-y divide-gray-200">
+              <!-- Loading State -->
+              <tr>
+                <td colspan="5" class="px-6 py-4 text-center text-gray-500">Loading data...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // --- GLOBAL STATE ---
+    let allCases = []; // Stores the full, unfiltered list of cases from the server
+    let sortState = { column: 'id', direction: 'asc' }; // Initial sort state
+
+    // --- INITIALIZATION ---
+    window.addEventListener('load', function () {
+      google.script.run.withSuccessHandler(populateUserName).getUserName();
+      google.script.run.withSuccessHandler(initialLoad).withFailureHandler(showError).getOnboardings();
+      
+      document.getElementById('search-bar').addEventListener('input', handleSearch);
+      document.querySelectorAll('.sortable-header').forEach(header => {
+        header.addEventListener('click', handleSort);
+      });
+    });
+
+    function initialLoad(casesFromServer) {
+      allCases = casesFromServer;
+      renderTable(allCases);
+    }
+    
+    function populateUserName(name) {
+        document.getElementById('user-name').textContent = name || 'User';
     }
 
-    cases.forEach(function(c) {
-      let row = '<tr>';
-      row += '<td>' + c.id + '</td>';
-      row += '<td>' + c.full_name + '</td>';
-      row += '<td>' + c.status + '</td>';
-      row += '<td>' + new Date(c.intern_starting_date).toLocaleDateString('de-DE') + '</td>';
-      row += '</tr>';
-      tableBody.innerHTML += row;
-    });
-  }
+    // --- RENDERING LOGIC ---
+    
+    function renderTable(casesToRender) {
+      const tableBody = document.getElementById('dashboard-table-body');
+      tableBody.innerHTML = ''; 
 
-  function showError(error) {
-    alert('Fehler beim Laden der Daten: ' + error.message);
-  }
-</script>
-</table>
+      if (!casesToRender || casesToRender.length === 0) {
+        tableBody.innerHTML = '<tr><td colspan="5" class="px-6 py-4 text-center text-gray-500">No matching cases found.</td></tr>';
+        return;
+      }
+
+      casesToRender.forEach(function (c) {
+        const row = document.createElement('tr');
+        row.className = 'clickable-row';
+        row.setAttribute('data-case-id', c.id);
+        row.onclick = () => viewDetails(c.id);
+
+        row.innerHTML = `
+          <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${c.id || 'N/A'}</td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">${c.full_name || 'N/A'}</td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${c.office || 'N/A'}</td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${c.supervisor || 'N/A'}</td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm">${getStatusPill(c.status)}</td>
+        `;
+        tableBody.appendChild(row);
+      });
+    }
+
+    function getStatusPill(status) {
+      // Status pill colors are kept for usability, as they convey meaning instantly.
+      let colorClasses = 'bg-gray-100 text-gray-800'; // Default
+      const lowerStatus = (status || '').toLowerCase();
+
+      if (lowerStatus === 'in vorbereitung') {
+        colorClasses = 'bg-yellow-100 text-yellow-800';
+      } else if (lowerStatus === 'aktiv' || lowerStatus === 'active') {
+        colorClasses = 'bg-green-100 text-green-800';
+      } else if (lowerStatus === 'abgelehnt' || lowerStatus === 'rejected') {
+        colorClasses = 'bg-red-100 text-red-800';
+      }
+      
+      return `<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${colorClasses}">${status}</span>`;
+    }
+
+    // --- EVENT HANDLERS ---
+    
+    function viewDetails(caseId) {
+      alert('Navigating to details for case: ' + caseId);
+    }
+    
+    function handleSearch(event) {
+      const searchTerm = event.target.value.toLowerCase();
+      if (!searchTerm) {
+        renderTable(allCases);
+        return;
+      }
+
+      const filteredCases = allCases.filter(c => {
+        return Object.values(c).some(val => 
+          String(val).toLowerCase().includes(searchTerm)
+        );
+      });
+      
+      renderTable(filteredCases);
+    }
+
+    function handleSort(event) {
+      const column = event.currentTarget.dataset.sort;
+      
+      if (sortState.column === column) {
+        sortState.direction = sortState.direction === 'asc' ? 'desc' : 'asc';
+      } else {
+        sortState.column = column;
+        sortState.direction = 'asc';
+      }
+
+      const sortedCases = [...allCases].sort((a, b) => {
+        const valA = a[sortState.column] || '';
+        const valB = b[sortState.column] || '';
+        
+        if (valA < valB) {
+          return sortState.direction === 'asc' ? -1 : 1;
+        }
+        if (valA > valB) {
+          return sortState.direction === 'asc' ? 1 : -1;
+        }
+        return 0;
+      });
+
+      renderTable(sortedCases);
+    }
+    
+    function showError(error) {
+      const tableBody = document.getElementById('dashboard-table-body');
+      tableBody.innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-red-600">Error loading data: ${error.message}</td></tr>`;
+    }
+  </script>
+</body>
+
+</html>

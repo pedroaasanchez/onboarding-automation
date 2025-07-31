@@ -7,7 +7,6 @@
 // --- Trigger Entry Point ---
 
 function onFormSubmit(e) {
-  // This global function calls the real onFormSubmit function inside your bundled code.
   exports.onFormSubmit(e);
 }
 
@@ -24,6 +23,10 @@ function checkAndAssignInventory(caseId) {
 
 function getOnboardings(){
   return exports.getOnboardings();
+}
+
+function getUserName(){
+  return exports.getUserName();
 }
 
 // ... create a simple wrapper like this for EVERY function your frontend needs to call.
