@@ -160,39 +160,35 @@ export function addCase(caseData) {
 }
 
 /**
- * [PUBLIC] Submits a document for a case, updating the checklist status.
+ * [PUBLIC] Saves a file to Drive and updates the case checklist.
  * @param {string} caseId The ID of the case.
- * @param {string} documentName The type of document being submitted (e.g., "Bank Details").
- * @param {string} documentId The new Google Drive file ID.
- * @returns {boolean} True if successful.
- * @throws {Error} If the document is not in a submittable state.
+ * @param {string} documentName The type of document being submitted.
+ * @param {Object} fileObject A simple object with file data from the client.
+ * @returns {string} The ID of the newly created file.
  */
-export function submitDocumentForReview(caseId, documentName, documentId) {
-    const targetCase = getRowById_('OnboardingCases', caseId);
-    if (!targetCase) {
-        throw new Error(`Case with ID "${caseId}" not found.`);
-    }
+export function submitDocumentForReview(caseId, documentName, fileObject) {
+  const targetCase = getRowById_('OnboardingCases', caseId);
+  if (!targetCase) throw new Error(`Case with ID "${caseId}" not found.`);
 
-    // 1. READ the current checklist.
-    const checklist = JSON.parse(targetCase.document_checklist || '{}');
-    const documentState = checklist[documentName];
+  const checklist = JSON.parse(targetCase.document_checklist || '{}');
+  const documentState = checklist[documentName];
+  if (!documentState) throw new Error(`"${documentName}" is not a required document.`);
+  if (['submitted_for_review', 'approved'].includes(documentState.status)) {
+    throw new Error(`Cannot submit "${documentName}"; status is "${documentState.status}".`);
+  }
 
-    if (!documentState) {
-        throw new Error(`"${documentName}" is not a required document for this case.`);
-    }
+  // 1. Save the file to Drive and get its ID.
+  const fileBlob = Utilities.newBlob(fileObject.bytes, fileObject.mimeType, fileObject.name);
+  const newFileId = saveFileToDrive_(caseId, fileBlob);
+  if (!newFileId) throw new Error("Failed to save file to Drive.");
 
-    // 2. CHECK the current status.
-    if (documentState.status === 'submitted_for_review' || documentState.status === 'approved') {
-        throw new Error(`Cannot submit "${documentName}"; its status is already "${documentState.status}".`);
-    }
-
-    // 3. PREPARE the new value.
-    documentState.status = 'submitted_for_review';
-    documentState.fileId = documentId;
-    const updatedChecklistJson = JSON.stringify(checklist);
-
-    // 4. WRITE the new value using our central helper.
-    return updateCell_('OnboardingCases', caseId, 'document_checklist', updatedChecklistJson);
+  // 2. Prepare and write the updated checklist to the database.
+  documentState.status = 'submitted_for_review';
+  documentState.fileId = newFileId;
+  const updatedChecklistJson = JSON.stringify(checklist);
+  updateCell_('OnboardingCases', caseId, 'document_checklist', updatedChecklistJson);
+  
+  return newFileId; // Return the new ID for use in other functions.
 }
 
 // A simple map to look up user emails. In a real app, this might come from another sheet or the Directory API.
@@ -204,49 +200,36 @@ export const OWNER_EMAIL_MAP = {
 
 /**
  * [PUBLIC] Adds a new task, creates a calendar event, and sends a notification.
- * @param {Object} taskData An object containing the new task's data.
- * - Required properties: title, owner, dueDate.
- * @returns {Object} The full task object that was created.
+ * This function is now the central point for all task-based notifications.
  */
 export function addTask(taskData) {
-    // 1. Validate mandatory fields.
-    const mandatoryFields = {
-        title: taskData.title,
-        owner: taskData.owner,
-        dueDate: taskData.dueDate
-    };
-    for (const [field, value] of Object.entries(mandatoryFields)) {
-        if (!value) {
-            throw new Error(`Mandatory field "${field}" is missing.`);
-        }
-    }
+  // 1. Validate mandatory fields.
+  const mandatoryFields = { title: taskData.title, owner: taskData.owner, dueDate: taskData.dueDate };
+  for (const [field, value] of Object.entries(mandatoryFields)) {
+    if (!value) throw new Error(`Mandatory field "${field}" is missing.`);
+  }
 
-    // 2. Prepare the task object and save it to the database.
-    const newTask = {
-        id: `T-${Date.now()}`,
-        title: taskData.title, // Added title
-        owner: taskData.owner,
-        due_date: new Date(taskData.dueDate), // Ensure this is a Date object
-        status: 'Pending'
-    };
-    appendRow_('Tasks', newTask);
+  // 2. Prepare the task object and save it to the database.
+  const newTask = {
+    id: `T-${Date.now()}`,
+    title: taskData.title,
+    owner: taskData.owner,
+    due_date: new Date(taskData.dueDate),
+    status: 'Pending'
+  };
+  appendRow_('Tasks', newTask);
 
-    // 3. Trigger API calls after successful creation.
-    const ownerEmail = OWNER_EMAIL_MAP[newTask.owner];
-    if (ownerEmail) {
-        // Create an event in the owner's calendar
-        createCalendarEvent_(ownerEmail, newTask.title, newTask.due_date);
+  // 3. Trigger API calls for notification.
+  const ownerEmail = getRoleEmails_(taskData.owner)[0] || OWNER_EMAIL_MAP[taskData.owner];
+  if (ownerEmail) {
+    createCalendarEvent_(ownerEmail, newTask.title, newTask.due_date);
 
-        const subject = `New Task Assigned: ${newTask.title}`;
-        const formattedDate = newTask.due_date.toISOString().split('T')[0];
+    const subject = `New Task Assigned: ${newTask.title}`;
+    const body = `Hello,\n\nA new task has been assigned to you:\n\nTask: ${newTask.title}\nDue Date: ${newTask.due_date.toLocaleDateString('de-DE')}\n\n${taskData.body || ''}`;
+    sendEmail_(ownerEmail, subject, body);
+  }
 
-        const body = `Hello,\n\nA new task has been assigned to you:\n\nTask: ${newTask.title}\nDue Date: ${formattedDate}`;
-
-        // Send notification Email to owner.
-        sendEmail_(ownerEmail, subject, body);
-    }
-
-    return newTask;
+  return newTask;
 }
 
 /**
@@ -397,27 +380,44 @@ export function findCaseByTerm(searchTerm) {
   return foundCase || null;
 }
 
+/**
+ * [PRIVATE] Calculates a date N business days from now.
+ * @param {number} n The number of business days to add.
+ * @returns {Date} The calculated future date.
+ */
+export function getNBusinessDaysFromNow_(n) {
+  const date = new Date();
+  let addedDays = 0;
+  while (addedDays < n) {
+    date.setDate(date.getDate() + 1);
+    const dayOfWeek = date.getDay(); // Sunday = 0, Saturday = 6
+    if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+      addedDays++;
+    }
+  }
+  return date;
+}
 
 /**
- * [PUBLIC] Receives a file from the frontend, saves it to Drive, and links it to the case.
- * @param {string} caseId The ID of the case.
- * @param {string} documentName The type of document being submitted.
- * @param {Object} fileObject A simple object with file data from the client (bytes, mimeType, name).
- * @returns {string} The ID of the newly saved file.
+ * [PUBLIC] High-level coordinator for the document upload process.
+ * This is the function your frontend should call.
+ * @returns {Object} The new task object created for the admin review.
  */
-export function uploadDocumentAndLinkToCase(caseId, documentName, fileObject) {
-  // 1. Recreate the file blob on the server.
-  const fileBlob = Utilities.newBlob(fileObject.bytes, fileObject.mimeType, fileObject.name);
+export function handleDocumentUpload(caseId, documentName, fileObject) {
+  // 1. Save the file and update the database record.
+  const newFileId = this.submitDocumentForReview(caseId, documentName, fileObject);
+  const fileUrl = `https://drive.google.com/file/d/${newFileId}`;
 
-  // 2. Call the API to save the file to the correct folder.
-  const newFileId = saveFileToDrive_(caseId, fileBlob);
-  if (!newFileId) {
-    throw new Error("Failed to save the file to Google Drive.");
-  }
+  // 2. Create a review task for the admin.
+  const targetCase = getRowById_('OnboardingCases', caseId);
+  const reviewDueDate = getNBusinessDaysFromNow_(3);
 
-  // 3. Call the existing controller logic to update the database checklist.
-  // We use 'this' to call another function within the same module.
-  this.submitDocumentForReview(caseId, documentName, newFileId);
+  const reviewTask = {
+    title: `Review ${documentName} for ${targetCase.full_name}`,
+    owner: 'Berlin Admin', // Or a Google Group email like 'berlin-admins@example.com'
+    dueDate: reviewDueDate,
+    body: `Please review the submitted document here: ${fileUrl}`
+  };
 
-  return newFileId; // Return the new ID to confirm success.
+  return this.addTask(reviewTask);
 }

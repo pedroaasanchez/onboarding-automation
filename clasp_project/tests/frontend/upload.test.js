@@ -55,7 +55,7 @@ describe('Upload Page (upload.js)', () => {
               this._successHandler(null); // Simulate case not found
             }
           }),
-          uploadDocumentAndLinkToCase: jest.fn(function() {
+          handleDocumentUpload: jest.fn(function() {
             if (this._successHandler) {
               this._successHandler('new-file-id-123'); // Simulate a successful upload
             }
@@ -174,7 +174,7 @@ describe('Upload Page (upload.js)', () => {
           mimeType: 'application/pdf',
           bytes: [0, 0, 0, 0, 0, 0, 0, 0] // From our mocked FileReader
       };
-      expect(google.script.run.uploadDocumentAndLinkToCase).toHaveBeenCalledWith('C-123', 'Passport', expectedFileObject);
+      expect(google.script.run.handleDocumentUpload).toHaveBeenCalledWith('C-123', 'Passport', expectedFileObject);
       expect(document.getElementById('message-area').textContent).toContain('Document successfully uploaded');
       // Check that the page refresh was triggered
       expect(google.script.run.findCaseByTerm).toHaveBeenCalledWith('C-123');
@@ -184,7 +184,7 @@ describe('Upload Page (upload.js)', () => {
     it('should show an error if the upload fails on the server', async () => {
       // ARRANGE
       const mockError = { message: 'Permission denied to upload file.' };
-      google.script.run.uploadDocumentAndLinkToCase = jest.fn(function() {
+      google.script.run.handleDocumentUpload = jest.fn(function() {
         if (this._failureHandler) this._failureHandler(mockError);
       });
       const fileInput = document.getElementById('file-input');
@@ -203,7 +203,7 @@ describe('Upload Page (upload.js)', () => {
       document.getElementById('upload-form').dispatchEvent(new Event('submit'));
       
       // ASSERT
-      expect(google.script.run.uploadDocumentAndLinkToCase).not.toHaveBeenCalled();
+      expect(google.script.run.handleDocumentUpload).not.toHaveBeenCalled();
       expect(document.getElementById('message-area').textContent).toBe('Please select a file to upload.');
     });
   });
