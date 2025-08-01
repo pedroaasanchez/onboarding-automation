@@ -1,9 +1,28 @@
+// --- MODULE-LEVEL STATE ---
+// This variable is now scoped to this module, not the global window object.
 let currentCaseData = null;
 
-window.addEventListener('load', function() {
+// --- INITIALIZATION ---
+
+/**
+ * The main function to initialize the upload page. It attaches the necessary
+ * event listeners to the buttons and forms.
+ * It is exported so our tests can call it directly.
+ */
+export function initialize() {
     document.getElementById('case-lookup-button').addEventListener('click', handleCaseLookup);
     document.getElementById('upload-form').addEventListener('submit', handleFormSubmit);
-});
+}
+
+/**
+ * This event listener is the bridge between the browser environment and our
+ * testable module. It ensures our initialize function runs automatically on page load.
+ */
+window.addEventListener('load', initialize);
+
+
+// --- HELPER FUNCTIONS ---
+// All logic functions are now private to this module.
 
 function showLoader(isLoading) {
   document.getElementById('loader').style.display = isLoading ? 'flex' : 'none';
@@ -45,7 +64,12 @@ function renderPage(caseDetails) {
   
   const statusList = document.getElementById('status-list');
   statusList.innerHTML = '';
-  const checklist = JSON.parse(currentCaseData.document_checklist || '{}');
+  // The original code used JSON.parse, but Apps Script often returns objects directly.
+  // We'll check if it's a string first for safety.
+  const checklist = typeof caseDetails.document_checklist === 'string' 
+    ? JSON.parse(caseDetails.document_checklist || '{}') 
+    : (caseDetails.document_checklist || {});
+
   for (const docName in checklist) {
     const doc = checklist[docName];
     statusList.innerHTML += `<div class="text-sm">${docName}: <span class="font-medium">${doc.status}</span></div>`;
@@ -65,18 +89,21 @@ function renderPage(caseDetails) {
     }
   }
   
+  const uploadButton = document.querySelector('#upload-form button');
   if (!hasSubmittableDocs) {
     docSelect.innerHTML = '<option disabled>All documents have been submitted</option>';
-    document.querySelector('#upload-form button').disabled = true;
+    if (uploadButton) uploadButton.disabled = true;
   } else {
-     document.querySelector('#upload-form button').disabled = false;
+     if (uploadButton) uploadButton.disabled = false;
   }
 }
 
 function handleFormSubmit(event) {
   event.preventDefault();
-  const file = document.getElementById('file-input').files[0];
+  const fileInput = document.getElementById('file-input');
+  const file = fileInput ? fileInput.files[0] : null;
   const documentName = document.getElementById('document-type-select').value;
+  
   if (!file) {
     showMessage('Please select a file to upload.', true);
     return;
@@ -90,7 +117,8 @@ function handleFormSubmit(event) {
     const fileObject = {
       name: file.name,
       mimeType: file.type,
-      bytes: Array.from(new Int8Array(fileData))
+      // Convert ArrayBuffer to a regular array of bytes for Apps Script
+      bytes: Array.from(new Uint8Array(fileData))
     };
     google.script.run
       .withSuccessHandler(uploadSuccess)
@@ -102,6 +130,7 @@ function handleFormSubmit(event) {
 
 function uploadSuccess(newFileId) {
   showMessage(`Document successfully uploaded. Refreshing status...`);
+  // Re-fetch the case details to show the updated status list
   google.script.run.withSuccessHandler(renderPage).findCaseByTerm(currentCaseData.id);
 }
 
