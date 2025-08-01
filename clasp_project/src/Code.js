@@ -16,7 +16,7 @@ export function onFormSubmit(e) {
     };
     
     // Call the database function with the clean data object.
-    const newCase = addCase(caseData);
+    const newCase = processNewOnboardingCase(caseData);
     
     // Optional: Log success or send a confirmation email.
     console.log(`Successfully created new case: ${newCase.id}`);

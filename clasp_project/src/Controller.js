@@ -372,3 +372,52 @@ export function checkAndAssignInventory(caseId) {
     }
     return actionsTaken;
 }
+
+/**
+ * [PUBLIC] Finds a single onboarding case by an exact match on ID or full name.
+ * @param {string} searchTerm The ID or full name to search for.
+ * @returns {Object|null} The found case object, or null.
+ */
+export function findCaseByTerm(searchTerm) {
+  if (!searchTerm) return null;
+  const allCases = getAllRows_('OnboardingCases');
+  const lowerCaseTerm = searchTerm.toLowerCase();
+  
+  // This logic now checks for an exact match on both ID and full_name.
+  const foundCase = allCases.find(c => 
+    c.id.toLowerCase() === lowerCaseTerm || 
+    c.full_name.toLowerCase() === lowerCaseTerm
+  );
+
+  // Sanitize the date object before returning.
+  if (foundCase && foundCase.intern_starting_date instanceof Date) {
+      foundCase.intern_starting_date = foundCase.intern_starting_date.toISOString();
+  }
+
+  return foundCase || null;
+}
+
+
+/**
+ * [PUBLIC] Receives a file from the frontend, saves it to Drive, and links it to the case.
+ * @param {string} caseId The ID of the case.
+ * @param {string} documentName The type of document being submitted.
+ * @param {Object} fileObject A simple object with file data from the client (bytes, mimeType, name).
+ * @returns {string} The ID of the newly saved file.
+ */
+export function uploadDocumentAndLinkToCase(caseId, documentName, fileObject) {
+  // 1. Recreate the file blob on the server.
+  const fileBlob = Utilities.newBlob(fileObject.bytes, fileObject.mimeType, fileObject.name);
+
+  // 2. Call the API to save the file to the correct folder.
+  const newFileId = saveFileToDrive_(caseId, fileBlob);
+  if (!newFileId) {
+    throw new Error("Failed to save the file to Google Drive.");
+  }
+
+  // 3. Call the existing controller logic to update the database checklist.
+  // We use 'this' to call another function within the same module.
+  this.submitDocumentForReview(caseId, documentName, newFileId);
+
+  return newFileId; // Return the new ID to confirm success.
+}

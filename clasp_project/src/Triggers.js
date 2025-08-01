@@ -37,4 +37,10 @@ function updateMultipleCaseFields(caseId, updates){
   return exports.updateMultipleCaseFields(caseId, updates);
 }
 
-// ... create a simple wrapper like this for EVERY function your frontend needs to call.
+function findCaseByTerm(searchTerm){
+  return exports.findCaseByTerm(searchTerm);
+}
+
+function uploadDocumentAndLinkToCase(caseId, documentName, fileObject){
+  return exports.uploadDocumentAndLinkToCase(caseId, documentName, fileObject);
+}

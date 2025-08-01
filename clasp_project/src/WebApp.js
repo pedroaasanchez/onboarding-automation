@@ -17,6 +17,9 @@ export function doGet(e) {
     template.caseId = e.parameter.caseId;
     
     return template.evaluate().setTitle('Onboarding Case Details');
+  } else if (e.parameter.page === 'upload'){
+    const template = HtmlService.createTemplateFromFile('document-upload');
+    return template.evaluate().setTitle('Upload Documents to Case');
   }
 
   // By default, serve the main dashboard.
