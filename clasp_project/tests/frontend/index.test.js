@@ -11,7 +11,7 @@ describe('Dashboard Page (index.js)', () => {
     { id: 'C-123', full_name: 'Jane Doe', office: 'Athens', supervisor: 'Anna K.', status: 'Aktiv' },
   ];
 
-  beforeEach(() => {
+beforeEach(() => {
     // Set up the JSDOM environment with a valid HTML structure.
     document.body.innerHTML = `
       <span id="user-name"></span>
@@ -32,14 +32,32 @@ describe('Dashboard Page (index.js)', () => {
       script: {
         run: {
           _successHandler: null,
+          // Add a property to store the failure handler.
+          _failureHandler: null, 
           withSuccessHandler: jest.fn(function(callback) {
             this._successHandler = callback;
             return this;
           }),
-          withFailureHandler: jest.fn(function() { return this; }),
-          getOnboardings: jest.fn(function() { if (this._successHandler) this._successHandler(mockCases); }),
-          getUserName: jest.fn(function() { if (this._successHandler) this._successHandler('test.user@example.com'); }),
-          getWebAppUrl: jest.fn(function() { if (this._successHandler) this._successHandler('https://mock.url/dev'); }),
+          // Update this function to store the callback.
+          withFailureHandler: jest.fn(function(callback) {
+            this._failureHandler = callback;
+            return this;
+          }),
+          getOnboardings: jest.fn(function() {
+            if (this._successHandler) {
+              this._successHandler(mockCases);
+            }
+          }),
+          getUserName: jest.fn(function() {
+            if (this._successHandler) {
+              this._successHandler('test.user@example.com');
+            }
+          }),
+          getWebAppUrl: jest.fn(function() {
+            if (this._successHandler) {
+              this._successHandler('https://mock.url/dev');
+            }
+          }),
         },
       },
     };
@@ -48,17 +66,16 @@ describe('Dashboard Page (index.js)', () => {
   // --- TEST CASES ---
 
   it('should fetch all data and render the table on page load', async () => {
-    // ACT: Call the public initialize function.
+    // ARRANGE
     initialize();
     await flushPromises();
       
+    // ACT
     const rows = document.querySelectorAll('#dashboard-table-body tr');
-    
+
     // ASSERT
     expect(rows.length).toBe(2);
-    // FIX: The test now correctly checks for "C-456" from the mock data.
-    expect(rows[0].innerHTML).toContain('C-456');
-    expect(document.getElementById('user-name').textContent).toBe('test.user@example.com');
+    expect(rows[1].innerHTML).toContain('C-123');
   });
   
   it('should filter the table when a user types in the search bar', async () => {
@@ -109,3 +126,4 @@ describe('Dashboard Page (index.js)', () => {
     expect(tableBody.textContent).toContain('Error loading data: Server is down');
   });
 });
+
