@@ -55,7 +55,7 @@ describe('Upload Page (upload.js)', () => {
               this._successHandler(null); // Simulate case not found
             }
           }),
-          handleDocumentUpload: jest.fn(function() {
+          handleDocumentUpload: jest.fn(function () {
             if (this._successHandler) {
               this._successHandler('new-file-id-123'); // Simulate a successful upload
             }
@@ -66,10 +66,10 @@ describe('Upload Page (upload.js)', () => {
 
     // 3. Mock the FileReader API used for handling file uploads.
     global.FileReader = jest.fn(() => ({
-        readAsArrayBuffer: jest.fn(function() {
-            // Simulate the file reading process and trigger the onload event.
-            this.onload({ target: { result: new ArrayBuffer(8) } });
-        }),
+      readAsArrayBuffer: jest.fn(function () {
+        // Simulate the file reading process and trigger the onload event.
+        this.onload({ target: { result: new ArrayBuffer(8) } });
+      }),
     }));
   });
 
@@ -118,7 +118,7 @@ describe('Upload Page (upload.js)', () => {
     it('should show an error if the server call fails during lookup', async () => {
       // ARRANGE
       const mockError = { message: 'Server connection timed out.' };
-      google.script.run.findCaseByTerm = jest.fn(function() {
+      google.script.run.findCaseByTerm = jest.fn(function () {
         if (this._failureHandler) this._failureHandler(mockError);
       });
       initialize();
@@ -135,7 +135,7 @@ describe('Upload Page (upload.js)', () => {
     it('should show a message if the lookup button is clicked with no input', () => {
       // ARRANGE
       initialize();
-      
+
       // ACT
       document.getElementById('case-lookup-button').dispatchEvent(new Event('click'));
 
@@ -160,7 +160,7 @@ describe('Upload Page (upload.js)', () => {
       const mockFile = new File(['mock content'], 'passport.pdf', { type: 'application/pdf' });
       // Mock the files property of the input element
       Object.defineProperty(fileInput, 'files', { value: [mockFile] });
-      
+
       // The dropdown should be pre-filled with 'Passport' and 'Contract'
       document.getElementById('document-type-select').value = 'Passport';
 
@@ -170,9 +170,9 @@ describe('Upload Page (upload.js)', () => {
 
       // ASSERT
       const expectedFileObject = {
-          name: 'passport.pdf',
-          mimeType: 'application/pdf',
-          bytes: [0, 0, 0, 0, 0, 0, 0, 0] // From our mocked FileReader
+        name: 'passport.pdf',
+        mimeType: 'application/pdf',
+        bytes: [0, 0, 0, 0, 0, 0, 0, 0] // From our mocked FileReader
       };
       expect(google.script.run.handleDocumentUpload).toHaveBeenCalledWith('C-123', 'Passport', expectedFileObject);
       expect(document.getElementById('message-area').textContent).toContain('Document successfully uploaded');
@@ -184,12 +184,16 @@ describe('Upload Page (upload.js)', () => {
     it('should show an error if the upload fails on the server', async () => {
       // ARRANGE
       const mockError = { message: 'Permission denied to upload file.' };
-      google.script.run.handleDocumentUpload = jest.fn(function() {
+
+      const mockPdfFile = new File([''], 'contract.pdf', { type: 'application/pdf' });
+
+      google.script.run.handleDocumentUpload = jest.fn(function () {
         if (this._failureHandler) this._failureHandler(mockError);
       });
       const fileInput = document.getElementById('file-input');
-      Object.defineProperty(fileInput, 'files', { value: [new File([], 'f.txt')] });
-
+      Object.defineProperty(fileInput, 'files', {
+        value: [mockPdfFile],
+      });
       // ACT
       document.getElementById('upload-form').dispatchEvent(new Event('submit'));
       await flushPromises();
@@ -201,7 +205,7 @@ describe('Upload Page (upload.js)', () => {
     it('should show a message if the form is submitted with no file', () => {
       // ACT
       document.getElementById('upload-form').dispatchEvent(new Event('submit'));
-      
+
       // ASSERT
       expect(google.script.run.handleDocumentUpload).not.toHaveBeenCalled();
       expect(document.getElementById('message-area').textContent).toBe('Please select a file to upload.');
@@ -212,11 +216,11 @@ describe('Upload Page (upload.js)', () => {
     it('should disable the form if all documents have been submitted', async () => {
       // ARRANGE: Override the mock to return a case with no submittable documents
       const completeCase = {
-          id: 'C-456',
-          document_checklist: { "Passport": { status: 'approved' } }
+        id: 'C-456',
+        document_checklist: { "Passport": { status: 'approved' } }
       };
-      google.script.run.findCaseByTerm.mockImplementation(function(term) {
-          if (this._successHandler) this._successHandler(completeCase);
+      google.script.run.findCaseByTerm.mockImplementation(function (term) {
+        if (this._successHandler) this._successHandler(completeCase);
       });
       initialize();
       document.getElementById('case-search-input').value = 'C-456';

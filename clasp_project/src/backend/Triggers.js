@@ -41,6 +41,6 @@ function findCaseByTerm(searchTerm){
   return exports.findCaseByTerm(searchTerm);
 }
 
-function uploadDocumentAndLinkToCase(caseId, documentName, fileObject){
-  return exports.uploadDocumentAndLinkToCase(caseId, documentName, fileObject);
+function handleDocumentUpload(caseId, documentName, fileObject){
+  return exports.handleDocumentUpload(caseId, documentName, fileObject);
 }
