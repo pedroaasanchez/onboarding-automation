@@ -1,0 +1,108 @@
+/**
+ * @file This file contains the Data Access Layer.
+ * It is responsible for all low-level CRUD (Create, Read, Update, Delete)
+ * operations on the Google Sheet. It contains no business logic.
+ */
+
+/**
+ * [PRIVATE] A generic function to read all data from any given sheet and convert it to JSON.
+ * @param {string} sheetName The name of the sheet to read data from.
+ * @returns {Array<Object>} An array of objects representing the rows.
+ * @throws {Error} If the sheet is not found or is invalid.
+ */
+export function getAllRows_(sheetName) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+  if (!sheet) throw new Error(`Sheet with name "${sheetName}" not found.`);
+  const values = sheet.getDataRange().getValues();
+  if (!values || values.length <= 1) return [];
+  const headers = values.shift();
+  const data = values.map(row => {
+    let obj = {};
+    headers.forEach((header, index) => {
+      obj[header] = row[index];
+    });
+    return obj;
+  });
+
+  console.log(`Attempting to retrieve all rows from ${sheetName}: ${JSON.stringify(data)}`);
+
+  return data;
+}
+
+/**
+ * [PRIVATE] Finds a single row in any sheet by its ID.
+ * @param {string} sheetName The name of the sheet to search.
+ * @param {string} recordId The ID of the row to find.
+ * @returns {Object|null} The found row as an object, or null.
+ */
+export function getRowById_(sheetName, recordId) {
+  const allRows = getAllRows_(sheetName);
+  return allRows.find(row => row.id === recordId) || null;
+}
+
+/**
+ * [PRIVATE] A generic helper to find a specific cell by record ID and header name, and update its value.
+ * @param {string} sheetName The name of the sheet to modify.
+ * @param {string} recordId The unique ID of the row to find.
+ * @param {string} fieldToUpdate The header name of the column to update.
+ * @param {any} newValue The new value to write to the cell.
+ * @returns {boolean} True if the update was successful, false otherwise.
+ */
+export function updateCell_(sheetName, recordId, fieldToUpdate, newValue) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+  if (!sheet) return false;
+  const data = sheet.getDataRange().getValues();
+  const headers = data[0];
+  const idColIndex = headers.indexOf('id');
+  const fieldColIndex = headers.indexOf(fieldToUpdate);
+  if (idColIndex === -1 || fieldColIndex === -1) return false;
+
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][idColIndex] === recordId) {
+      sheet.getRange(i + 1, fieldColIndex + 1).setValue(newValue);
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * [PRIVATE] A generic helper to append a data object as a new row to any sheet.
+ * It matches the object's keys to the sheet's headers to ensure correct column order.
+ * @param {string} sheetName The name of the sheet to append to.
+ * @param {Object} dataObject The object containing the data for the new row.
+ */
+export function appendRow_(sheetName, dataObject) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+  if (!sheet) throw new Error(`Sheet "${sheetName}" not found.`);
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const newRow = headers.map(header => dataObject[header] || '');
+  
+  console.log(`Attempting to append this row to ${sheetName}: ${JSON.stringify(newRow)}`);
+
+  sheet.appendRow(newRow);
+}
+
+/**
+ * [PRIVATE] Deletes a row from a sheet based on its unique record ID.
+ * @param {string} sheetName The name of the sheet to delete from.
+ * @param {string} recordId The id of the record to be deleted
+ * @returns true if successful, false otherwise
+ */
+export function deleteRow_(sheetName, recordId) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+  if (!sheet) return false;
+  const data = sheet.getDataRange().getValues();
+  const headers = data[0];
+  const idColIndex = headers.indexOf('id');
+  if (idColIndex === -1) return false;
+
+  // Loop backwards when deleting to avoid row index issues.
+  for (let i = data.length - 1; i >= 1; i--) {
+    if (data[i][idColIndex] === recordId) {
+      sheet.deleteRow(i + 1);
+      return true;
+    }
+  }
+  return false;
+}

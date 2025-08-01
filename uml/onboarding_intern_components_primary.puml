@@ -1,0 +1,22 @@
+@startuml
+title Grobes Komponentendiagramm der Onboarding-Lösung
+
+package "Onboarding Prototyp" {
+  [Frontend] as Frontend
+  [Backend] as Backend
+}
+
+package "Externe Dienste" {
+  [Drive API] as DriveAPI
+  [Calendar API] as CalendarAPI
+  [Mail API] as MailAPI
+  [Wiki API] as WikiAPI
+}
+
+Frontend -up-|> Backend : nutzt
+Backend ..> DriveAPI : ruft auf
+Backend ..> CalendarAPI : ruft auf
+Backend ..> MailAPI : ruft auf
+Backend ..> WikiAPI : ruft auf
+
+@enduml

@@ -1,0 +1,46 @@
+/**
+ * @file This file provides global entry points for triggers and the frontend.
+ * It acts as a bridge to the bundled code in Code.gs.
+ * This file should NOT be part of the Rollup bundle.
+ */
+
+// --- Trigger Entry Point ---
+
+function onFormSubmit(e) {
+  exports.onFormSubmit(e);
+}
+
+
+// --- Frontend (google.script.run) Entry Points ---
+
+function getOnboardingDetails(caseId) {
+  return exports.getOnboardingDetails(caseId);
+}
+
+function checkAndAssignInventory(caseId) {
+  return exports.checkAndAssignInventory(caseId);
+}
+
+function getOnboardings(){
+  return exports.getOnboardings();
+}
+
+function getUserName(){
+  return exports.getUserName();
+}
+
+function getWebAppUrl(){
+  return exports.getWebAppUrl();
+}
+
+function updateMultipleCaseFields(caseId, updates){
+  return exports.updateMultipleCaseFields(caseId, updates);
+}
+
+function findCaseByTerm(searchTerm){
+  return exports.findCaseByTerm(searchTerm);
+}
+
+function uploadDocumentAndLinkToCase(caseId, documentName, fileObject){
+  return exports.uploadDocumentAndLinkToCase(caseId, documentName, fileObject);
+}
