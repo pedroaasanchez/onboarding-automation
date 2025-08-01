@@ -1,5 +1,5 @@
 // Import the database module to be tested.
-const db = require("../src/Database");
+const db = require("../../src/backend/Database");
 
 // Mock function variables to hold instances for assertion checks.
 let mockGetSheetByName;

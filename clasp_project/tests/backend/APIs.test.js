@@ -1,5 +1,5 @@
 // Import the module we are testing.
-const APIs = require("../src/APIs");
+const APIs = require("../../src/backend/APIs");
 
 // Mock the global Google Workspace services before any tests run.
 global.GmailApp = {

@@ -1,8 +1,8 @@
 // Import the Controller, which is the module we are now testing.
-const Controller = require("../src/Controller");
+const Controller = require("../../src/backend/Controller");
 
 // Mock the entire Database module.
-jest.mock("../src/Database", () => ({
+jest.mock("../../src/backend/Database", () => ({
     getAllRows_: jest.fn(),
     getRowById_: jest.fn(),
     updateCell_: jest.fn(),
@@ -11,7 +11,7 @@ jest.mock("../src/Database", () => ({
 }), { virtual: true });
 
 //Mock the API module. 
-jest.mock("../src/APIs", () => ({
+jest.mock("../../src/backend/APIs", () => ({
     sendEmail_: jest.fn(),
     saveFileToDrive_: jest.fn(),
     createCalendarEvent_: jest.fn(),
@@ -23,8 +23,8 @@ jest.mock("../src/APIs", () => ({
 
 
 // Import the mocked modules to control their behaviour.
-const Database = require("../src/Database");
-const APIs = require("../src/APIs");
+const Database = require("../../src/backend/Database");
+const APIs = require("../../src/backend/APIs");
 
 
 // This block runs before each test, placing our mocked database functions
@@ -127,7 +127,7 @@ describe('getOnboardingDetails', () => {
 describe('addCase', () => {
     it('should create a case with an initialized document checklist', () => {
         // ARRANGE
-        const inputData = { firstName: 'Jane', lastName: 'Doe', privateEmail: 'jane@test.com', internStartingDate: '2025-01-01' };
+        const inputData = { firstName: 'Jane', lastName: 'Doe', privateEmail: 'jane@test.com', internStartingDate: '2025-01-01', office: 'Athens' };
 
         // ACT
         const result = Controller.addCase(inputData);
@@ -205,7 +205,8 @@ describe('processNewOnboardingCase', () => {
             firstName: 'Jane',
             lastName: 'Doe',
             privateEmail: 'jane.doe@example.com',
-            internStartingDate: '2025-10-01'
+            internStartingDate: '2025-10-01',
+            office: 'Athens'
         };
         const expectedSubject = `Welcome Aboard, ${caseData.firstName}!`;
         const expectedBody = `Hi ${caseData.firstName},\n\nWelcome to the team! We're excited for you to start on ${caseData.internStartingDate}.`;
