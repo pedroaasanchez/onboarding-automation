@@ -4,7 +4,7 @@ import googleAppsScript from 'rollup-plugin-google-apps-script';
 import copy from 'rollup-plugin-copy';
 
 export default {
-  input: 'src/index.js',
+  input: 'src/backend/index.js',
   output: {
     file: 'dist/Code.js',
     format: 'iife', // The format required by GAS
@@ -18,8 +18,7 @@ export default {
     copy({
       targets: [
         { src: 'appsscript.json', dest: 'dist/' },
-        { src: 'src/html_files/*', dest: 'dist/' },
-        { src: 'src/Triggers.js', dest: 'dist/' }
+        { src: 'src/backend/Triggers.js', dest: 'dist/' }
       ]
     }),
   ],
