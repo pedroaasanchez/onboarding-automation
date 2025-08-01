@@ -17,7 +17,6 @@ export default {
     googleAppsScript(), // Handles making functions global for GAS
     copy({
       targets: [
-        { src: 'appsscript.json', dest: 'dist/' },
         { src: 'src/backend/Triggers.js', dest: 'dist/' }
       ]
     }),

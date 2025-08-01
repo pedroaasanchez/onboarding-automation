@@ -1,186 +1,46 @@
 <!DOCTYPE html>
 <html>
-
 <head>
   <base target="_top">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="[https://cdn.tailwindcss.com](https://cdn.tailwindcss.com)"></script>
+  <link href="[https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap](https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap)" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
   <title>Upload Documents</title>
-  <style>
-    body { font-family: 'Inter', sans-serif; }
-    .loader { border: 4px solid #f3f3f3; border-top: 4px solid #b91c1c; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
-    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-  </style>
 </head>
-
 <body class="bg-gray-100 text-gray-800">
-
   <div class="max-w-4xl mx-auto p-4 sm:p-6 lg:p-8">
+    <!-- Header -->
     <header class="pb-6 border-b border-gray-200">
-      <div class="flex items-center gap-4">
-        <svg class="w-10 h-10 text-red-700" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-           <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m6.75 12l-3-3m0 0l-3 3m3-3v6m-1.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-        </svg>
-        <h1 id="page-header" class="text-2xl sm:text-3xl font-bold text-gray-900">Upload Documents</h1>
-      </div>
+        <div class="flex items-center gap-4">
+            <svg class="w-10 h-10 text-red-700" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m6.75 12l-3-3m0 0l-3 3m3-3v6m-1.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" /></svg>
+            <h1 id="page-header" class="text-2xl sm:text-3xl font-bold text-gray-900">Upload Documents</h1>
+        </div>
     </header>
-
+    <!-- Main Content -->
     <main class="mt-6">
-      <div id="lookup-section" class="bg-white shadow-md rounded-lg p-6">
-        <label for="case-search-input" class="block text-sm font-medium text-gray-700">Find Onboarding Case</label>
-        <div class="mt-1 flex gap-2">
-          <input type="text" id="case-search-input" class="flex-grow block w-full border-gray-300 rounded-md shadow-sm" placeholder="Enter Case ID or Full Name...">
-          <button onclick="handleCaseLookup()" class="px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-red-600 hover:bg-red-700">Find Case</button>
-        </div>
-      </div>
-
-      <div id="main-content" style="display: none;">
-        <div class="mb-6">
-          <h2 class="text-xl font-bold text-gray-900 mb-4">Document Status</h2>
-          <div id="status-list" class="space-y-3">
+        <div id="lookup-section" class="bg-white shadow-md rounded-lg p-6">
+            <label for="case-search-input" class="block text-sm font-medium text-gray-700">Find Onboarding Case</label>
+            <div class="mt-1 flex gap-2">
+                <input type="text" id="case-search-input" class="flex-grow block w-full border-gray-300 rounded-md shadow-sm" placeholder="Enter Case ID or Full Name...">
+                <button id="case-lookup-button" class="px-4 py-2 text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700">Find Case</button>
             </div>
         </div>
-
-        <form id="upload-form" class="bg-white shadow-md rounded-lg p-6">
-          <h2 class="text-xl font-bold text-gray-900 mb-4">Upload a New Document</h2>
-          <div class="space-y-4">
-            <div>
-              <label for="document-type-select" class="block text-sm font-medium text-gray-700">Document Type</label>
-              <select id="document-type-select" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm"></select>
-            </div>
-            <div>
-              <label for="file-input" class="block text-sm font-medium text-gray-700">File</label>
-              <input type="file" id="file-input" required class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-red-50 file:text-red-700 hover:file:bg-red-100">
-            </div>
-            <div>
-              <button type="submit" class="w-full inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700">Submit Document</button>
-            </div>
-          </div>
-        </form>
-      </div>
-
-      <div id="loader" class="flex justify-center items-center mt-8" style="display: none;"><div class="loader"></div></div>
-      <div id="message-area" class="mt-4 text-center"></div>
-
+        <div id="main-content" style="display: none;">
+            <div class="mb-6"><h2 class="text-xl font-bold text-gray-900 mb-4">Document Status</h2><div id="status-list" class="space-y-3"></div></div>
+            <form id="upload-form" class="bg-white shadow-md rounded-lg p-6">
+                <h2 class="text-xl font-bold text-gray-900 mb-4">Upload a New Document</h2>
+                <div class="space-y-4">
+                    <div><label for="document-type-select" class="block text-sm font-medium text-gray-700">Document Type</label><select id="document-type-select" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm"></select></div>
+                    <div><label for="file-input" class="block text-sm font-medium text-gray-700">File</label><input type="file" id="file-input" required class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-red-50 file:text-red-700 hover:file:bg-red-100"></div>
+                    <div><button type="submit" class="w-full inline-flex justify-center py-2 px-4 shadow-sm text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700">Submit Document</button></div>
+                </div>
+            </form>
+        </div>
+        <div id="loader" class="flex justify-center mt-8" style="display: none;"><div class="loader"></div></div>
+        <div id="message-area" class="mt-4 text-center"></div>
     </main>
   </div>
-
-  <script>
-    let currentCaseData = null;
-
-    function showLoader(isLoading) {
-      document.getElementById('loader').style.display = isLoading ? 'flex' : 'none';
-    }
-
-    function showMessage(text, isError = false) {
-      const messageArea = document.getElementById('message-area');
-      messageArea.textContent = text;
-      messageArea.className = isError ? 'mt-4 text-center text-red-600' : 'mt-4 text-center text-green-600';
-    }
-
-    function handleCaseLookup() {
-      const searchTerm = document.getElementById('case-search-input').value;
-      if (!searchTerm) {
-        showMessage('Please enter a Case ID or name.', true);
-        return;
-      }
-      showLoader(true);
-      google.script.run
-        .withSuccessHandler(renderPage)
-        .withFailureHandler(err => {
-          showLoader(false);
-          showMessage(err.message, true);
-        })
-        .findCaseByTerm(searchTerm);
-    }
-
-    function renderPage(caseDetails) {
-      showLoader(false);
-      if (!caseDetails) {
-        showMessage('No case found with that ID or name.', true);
-        document.getElementById('main-content').style.display = 'none';
-        return;
-      }
-      currentCaseData = caseDetails;
-      document.getElementById('lookup-section').style.display = 'none';
-      document.getElementById('main-content').style.display = 'block';
-      document.getElementById('page-header').textContent = `Add Documents to Case Nr. ${caseDetails.id}`;
-      
-      // Render Status List
-      const statusList = document.getElementById('status-list');
-      statusList.innerHTML = '';
-      const checklist = JSON.parse(currentCaseData.document_checklist || '{}');
-      for (const docName in checklist) {
-        const doc = checklist[docName];
-        statusList.innerHTML += `<div class="text-sm">${docName}: <span class="font-medium">${doc.status}</span></div>`;
-      }
-
-      // Populate Dropdown with only submittable documents
-      const docSelect = document.getElementById('document-type-select');
-      docSelect.innerHTML = '';
-      let hasSubmittableDocs = false;
-      for (const docName in checklist) {
-        const doc = checklist[docName];
-        if (doc.status === 'missing' || doc.status === 'rejected') {
-          const option = document.createElement('option');
-          option.value = docName;
-          option.textContent = docName;
-          docSelect.appendChild(option);
-          hasSubmittableDocs = true;
-        }
-      }
-      
-      if (!hasSubmittableDocs) {
-        docSelect.innerHTML = '<option disabled>All documents have been submitted</option>';
-        document.querySelector('#upload-form button').disabled = true;
-      } else {
-         document.querySelector('#upload-form button').disabled = false;
-      }
-    }
-
-    // Handle the form submission
-    document.getElementById('upload-form').addEventListener('submit', function(event) {
-      event.preventDefault();
-      const file = document.getElementById('file-input').files[0];
-      const documentName = document.getElementById('document-type-select').value;
-      if (!file) {
-        showMessage('Please select a file to upload.', true);
-        return;
-      }
-      showLoader(true);
-      showMessage('');
-
-      // Use FileReader to send the file to the server
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        const fileData = e.target.result;
-        const fileObject = {
-          name: file.name,
-          mimeType: file.type,
-          bytes: Array.from(new Int8Array(fileData)) // Convert to byte array
-        };
-
-        google.script.run
-          .withSuccessHandler(uploadSuccess)
-          .withFailureHandler(uploadError)
-          .uploadDocumentAndLinkToCase(currentCaseData.id, documentName, fileObject);
-      };
-      reader.readAsArrayBuffer(file);
-    });
-
-    function uploadSuccess(newFileId) {
-      showMessage(`Document successfully uploaded with ID: ${newFileId}. Refreshing status...`);
-      // Reload the case details to show the updated status
-      google.script.run.withSuccessHandler(renderPage).findCaseByTerm(currentCaseData.id);
-    }
-    
-    function uploadError(error) {
-        showLoader(false);
-        showMessage(error.message, true);
-    }
-
-  </script>
+  <script type="module" src="/js/upload.js"></script>
 </body>
-
 </html>

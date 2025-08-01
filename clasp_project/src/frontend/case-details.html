@@ -1,310 +1,67 @@
 <!DOCTYPE html>
 <html>
-
 <head>
   <base target="_top">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <!-- Tailwind CSS for styling -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Font: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="[https://cdn.tailwindcss.com](https://cdn.tailwindcss.com)"></script>
+  <link href="[https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap](https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap)" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
   <title>Onboarding Case Details</title>
-  <style>
-    body {
-      font-family: 'Inter', sans-serif;
-    }
-    /* Simple spinner for loading state */
-    .loader {
-      border: 4px solid #f3f3f3; /* Light grey */
-      border-top: 4px solid #b91c1c; /* Red-700 */
-      border-radius: 50%;
-      width: 40px;
-      height: 40px;
-      animation: spin 1s linear infinite;
-    }
-    @keyframes spin {
-      0% { transform: rotate(0deg); }
-      100% { transform: rotate(360deg); }
-    }
-  </style>
 </head>
-
 <body class="bg-gray-100 text-gray-800">
-
   <div class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
-    <!-- Header Section -->
+    <!-- Header -->
     <header class="flex items-center justify-between pb-6 border-b border-gray-200">
-      <div class="flex items-center gap-4">
-        <svg class="w-10 h-10 text-red-700" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0012 9.75c-2.551 0-5.056.2-7.5.582V21M3 21h18M12 6.75h.008v.008H12V6.75z" />
-        </svg>
-        <h1 class="text-2xl sm:text-3xl font-bold text-gray-900">Onboarding Case Details</h1>
-      </div>
-      <!-- NEW: Back to Overview Button -->
-      <div>
-        <a id="back-button" href="#" class="inline-flex items-center justify-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 transition-colors">
-          <svg class="w-5 h-5 mr-2 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-          </svg>
-          Back to Overview
-        </a>
-      </div>
+        <div class="flex items-center gap-4">
+            <svg class="w-10 h-10 text-red-700" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0012 9.75c-2.551 0-5.056.2-7.5.582V21M3 21h18M12 6.75h.008v.008H12V6.75z" /></svg>
+            <h1 class="text-2xl sm:text-3xl font-bold text-gray-900">Onboarding Case Details</h1>
+        </div>
+        <div>
+            <a id="back-button" href="#" class="inline-flex items-center justify-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50">
+              <svg class="w-5 h-5 mr-2 text-gray-500" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" /></svg>
+              Back to Overview
+            </a>
+        </div>
     </header>
-
+    <!-- Main Content -->
     <main class="mt-6" id="main-content" style="display: none;">
       <!-- Case Summary Section -->
       <div class="bg-white shadow-md rounded-lg p-6 mb-6">
         <div class="grid grid-cols-2 md:grid-cols-5 gap-6">
-          <div>
-            <label class="block text-sm font-medium text-gray-500">Case ID</label>
-            <p id="case-id" class="mt-1 text-lg font-semibold text-gray-900">-</p>
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-500">Full Name</label>
-            <p id="full-name" class="mt-1 text-lg text-gray-900">-</p>
-          </div>
-          <div>
-            <label for="office-input" class="block text-sm font-medium text-gray-500">Office</label>
-            <input type="text" id="office-input" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm sm:text-lg">
-          </div>
-          <div>
-            <label for="supervisor-input" class="block text-sm font-medium text-gray-500">Supervisor</label>
-            <input type="text" id="supervisor-input" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm sm:text-lg">
-          </div>
-          <div>
-            <label for="status-select" class="block text-sm font-medium text-gray-500">Status</label>
-            <select id="status-select" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm sm:text-lg">
-              <option>In Vorbereitung</option>
-              <option>Aktiv</option>
-              <option>Abgeschlossen</option>
-              <option>Abgelehnt</option>
-            </select>
-          </div>
+          <div><label class="block text-sm font-medium text-gray-500">Case ID</label><p id="case-id" class="mt-1 text-lg font-semibold text-gray-900">-</p></div>
+          <div><label class="block text-sm font-medium text-gray-500">Full Name</label><p id="full-name" class="mt-1 text-lg text-gray-900">-</p></div>
+          <div><label for="office-input" class="block text-sm font-medium text-gray-500">Office</label><input type="text" id="office-input" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm sm:text-lg"></div>
+          <div><label for="supervisor-input" class="block text-sm font-medium text-gray-500">Supervisor</label><input type="text" id="supervisor-input" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm sm:text-lg"></div>
+          <div><label for="status-select" class="block text-sm font-medium text-gray-500">Status</label><select id="status-select" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm sm:text-lg"><option>In Vorbereitung</option><option>Aktiv</option><option>Abgeschlossen</option><option>Abgelehnt</option></select></div>
         </div>
       </div>
-
       <!-- Onboarding Checklist Table -->
       <div class="bg-white shadow-md rounded-lg p-6 mb-6">
         <h2 class="text-xl font-bold text-gray-900 mb-4">Onboarding Checklist</h2>
-        <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-gray-200">
-            <thead class="bg-gray-50">
-              <tr>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Task</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Assigned To</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Deadline</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-              </tr>
-            </thead>
-            <tbody id="tasks-table-body" class="bg-white divide-y divide-gray-200">
-              <!-- Task rows will be generated here -->
-            </tbody>
-          </table>
-        </div>
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-gray-50"><tr><th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Task</th><th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Assigned To</th><th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Deadline</th><th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th></tr></thead>
+          <tbody id="tasks-table-body" class="bg-white divide-y divide-gray-200"></tbody>
+        </table>
       </div>
-
       <!-- Documents and Notes Section -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <!-- Uploaded Documents -->
-        <div class="bg-white shadow-md rounded-lg p-6">
-          <h2 class="text-xl font-bold text-gray-900 mb-4">Uploaded Documents</h2>
-          <ul id="documents-list" class="space-y-3">
-            <!-- Document links will be generated here -->
-          </ul>
-        </div>
-
-        <!-- Notes -->
-        <div class="bg-white shadow-md rounded-lg p-6">
-          <h2 class="text-xl font-bold text-gray-900 mb-4">Notes</h2>
-          <textarea id="notes-textarea" rows="6" class="block w-full border-gray-300 rounded-md shadow-sm"></textarea>
-        </div>
+        <div class="bg-white shadow-md rounded-lg p-6"><h2 class="text-xl font-bold text-gray-900 mb-4">Uploaded Documents</h2><ul id="documents-list" class="space-y-3"></ul></div>
+        <div class="bg-white shadow-md rounded-lg p-6"><h2 class="text-xl font-bold text-gray-900 mb-4">Notes</h2><textarea id="notes-textarea" rows="6" class="block w-full border-gray-300 rounded-md shadow-sm"></textarea></div>
       </div>
-      
       <!-- Action Buttons -->
-      <div class="mt-8 flex justify-end gap-4">
-        <button onclick="goBack()" class="px-6 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50">Cancel</button>
-        <button id="save-button" onclick="saveChanges()" class="px-6 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-red-600 hover:bg-red-700">Save Changes</button>
-      </div>
-
+      <div class="mt-8 flex justify-end gap-4"><button onclick="goBack()" class="px-6 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50">Cancel</button><button id="save-button" onclick="saveChanges()" class="px-6 py-2 text-sm font-medium rounded-md shadow-sm text-white bg-red-600 hover:bg-red-700">Save Changes</button></div>
     </main>
-    
-    <!-- Loading Spinner -->
-    <div id="loader" class="flex justify-center items-center mt-20">
-      <div class="loader"></div>
-    </div>
-    
-    <!-- Error Message Display -->
+    <!-- Loader & Error -->
+    <div id="loader" class="flex justify-center mt-20"><div class="loader"></div></div>
     <div id="error-message" class="text-center text-red-600 mt-20" style="display: none;"></div>
-
-
-    <!-- Footer Section (Consistent with index.html) -->
+    <!-- Footer -->
     <footer class="mt-8 pt-6 border-t border-gray-200">
         <div class="flex flex-col md:flex-row justify-between items-center text-sm text-gray-500">
-            <p>&copy; 2025 Equal Rights. All rights reserved.</p>
-            <div class="flex gap-4 mt-4 md:mt-0">
-                <a href="#" class="hover:text-gray-700 transition-colors">Disclaimer</a>
-                <a href="#" class="hover:text-gray-700 transition-colors">Privacy Policy</a>
-            </div>
+            <p>&copy; 2025 Equal Rights.</p>
+            <div class="flex gap-4 mt-4 md:mt-0"><a href="#" class="hover:text-gray-700">Disclaimer</a><a href="#" class="hover:text-gray-700">Privacy Policy</a></div>
         </div>
     </footer>
   </div>
-
-  <script>
-    let currentCaseData = {};
-    let WEB_APP_URL = '';
-
-    /**
-     * On page load, get the caseId from the URL and fetch data.
-     */
-    window.addEventListener('load', function () {
-      // Fetch the web app's URL first to build navigation links
-      google.script.run.withSuccessHandler(function(url) {
-        WEB_APP_URL = url;
-        document.getElementById('back-button').href = url;
-
-        // Now that the URL is set, fetch the case details
-        const caseId = "<?= caseId ?>"; 
-        if (caseId) {
-          google.script.run
-            .withSuccessHandler(renderPage)
-            .withFailureHandler(showError)
-            .getOnboardingDetails(caseId);
-        } else {
-          showError({ message: "No Case ID provided in the URL." });
-        }
-      }).getWebAppUrl();
-    });
-
-    /**
-     * Main function to render all data onto the page.
-     */
-    function renderPage(caseDetails) {
-      if (!caseDetails) {
-        showError({ message: "Could not find details for the provided Case ID." });
-        return;
-      }
-      currentCaseData = caseDetails;
-      
-      document.getElementById('loader').style.display = 'none';
-      document.getElementById('main-content').style.display = 'block';
-
-      document.getElementById('case-id').textContent = caseDetails.id || '-';
-      document.getElementById('full-name').textContent = caseDetails.full_name || '-';
-      document.getElementById('office-input').value = caseDetails.office || '';
-      document.getElementById('supervisor-input').value = caseDetails.supervisor || '';
-      document.getElementById('status-select').value = caseDetails.status || 'In Vorbereitung';
-      
-      const tasksBody = document.getElementById('tasks-table-body');
-      tasksBody.innerHTML = '';
-      if (caseDetails.checklist && caseDetails.checklist.length > 0) {
-        caseDetails.checklist.forEach(task => {
-          const deadline = task.due_date ? new Date(task.due_date).toLocaleDateString('de-DE') : '-';
-          const row = `
-            <tr class="text-sm">
-              <td class="px-4 py-3 text-gray-900">${task.title || '-'}</td>
-              <td class="px-4 py-3 text-gray-500">${task.owner || '-'}</td>
-              <td class="px-4 py-3 text-gray-500">${deadline}</td>
-              <td class="px-4 py-3 text-gray-500">${task.status || '-'}</td>
-            </tr>
-          `;
-          tasksBody.innerHTML += row;
-        });
-      } else {
-        tasksBody.innerHTML = '<tr><td colspan="4" class="px-4 py-3 text-center text-gray-500">No tasks found.</td></tr>';
-      }
-
-      const docList = document.getElementById('documents-list');
-      docList.innerHTML = '';
-      const checklist = caseDetails.document_checklist || {};
-      const docNames = Object.keys(checklist);
-
-      if (docNames.length > 0) {
-        docNames.forEach(name => {
-          const doc = checklist[name];
-          const fileLink = doc.fileUrl ? `<a href="${doc.fileUrl}" target="_blank" class="text-red-600 hover:underline">View File</a>` : '<span>No file</span>';
-          const listItem = `
-            <li class="flex items-center justify-between text-sm">
-              <div>
-                <p class="font-medium text-gray-900">${name}</p>
-                <p class="text-gray-500">Status: ${doc.status}</p>
-              </div>
-              ${fileLink}
-            </li>
-          `;
-          docList.innerHTML += listItem;
-        });
-      } else {
-        docList.innerHTML = '<p class="text-sm text-gray-500">No documents required or found.</p>';
-      }
-      
-      document.getElementById('notes-textarea').value = caseDetails.notes || '';
-    }
-
-    /**
-     * Gathers all changed data and sends it to the server.
-     */
-    function saveChanges() {
-        const saveButton = document.getElementById('save-button');
-        saveButton.disabled = true;
-        saveButton.textContent = 'Saving...';
-
-        const caseId = currentCaseData.id;
-        const updates = [];
-
-        const fieldsToUpdate = {
-            office: document.getElementById('office-input').value,
-            supervisor: document.getElementById('supervisor-input').value,
-            status: document.getElementById('status-select').value,
-            notes: document.getElementById('notes-textarea').value
-        };
-
-        for (const field in fieldsToUpdate) {
-            if (currentCaseData[field] !== fieldsToUpdate[field]) {
-                updates.push({ fieldName: field, newValue: fieldsToUpdate[field] });
-            }
-        }
-
-        if (updates.length === 0) {
-            alert("No changes to save.");
-            saveButton.disabled = false;
-            saveButton.textContent = 'Save Changes';
-            return;
-        }
-
-        google.script.run
-            .withSuccessHandler(() => {
-                alert('Changes saved successfully!');
-                saveButton.disabled = false;
-                saveButton.textContent = 'Save Changes';
-                google.script.run.withSuccessHandler(renderPage).getOnboardingDetails(caseId);
-            })
-            .withFailureHandler(showError)
-            .updateMultipleCaseFields(caseId, updates);
-    }
-    
-    /**
-     * Navigates back to the main dashboard.
-     */
-    function goBack() {
-        if (WEB_APP_URL) {
-            window.location.href = WEB_APP_URL;
-        } else {
-            alert('Could not determine the URL for the overview page.');
-        }
-    }
-
-    /**
-     * Displays an error message.
-     */
-    function showError(error) {
-      document.getElementById('loader').style.display = 'none';
-      const errorDiv = document.getElementById('error-message');
-      errorDiv.style.display = 'block';
-      errorDiv.textContent = 'Error: ' + error.message;
-    }
-  </script>
+  <script type="module" src="/js/details.js"></script>
 </body>
-
 </html>

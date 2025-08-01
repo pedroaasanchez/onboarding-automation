@@ -1,0 +1,27 @@
+/* Use the Inter font family */
+body {
+  font-family: 'Inter', sans-serif;
+}
+
+/* Custom styles for table interactivity */
+.sortable-header {
+  cursor: pointer;
+  user-select: none;
+}
+.sortable-header:hover {
+  background-color: #f9fafb; /* gray-50 */
+}
+
+/* Simple spinner for loading state */
+.loader {
+  border: 4px solid #f3f3f3; /* Light grey */
+  border-top: 4px solid #b91c1c; /* Red-700 */
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
