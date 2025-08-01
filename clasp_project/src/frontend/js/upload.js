@@ -10,8 +10,8 @@ let currentCaseData = null;
  * It is exported so our tests can call it directly.
  */
 export function initialize() {
-    document.getElementById('case-lookup-button').addEventListener('click', handleCaseLookup);
-    document.getElementById('upload-form').addEventListener('submit', handleFormSubmit);
+  document.getElementById('case-lookup-button').addEventListener('click', handleCaseLookup);
+  document.getElementById('upload-form').addEventListener('submit', handleFormSubmit);
 }
 
 /**
@@ -61,13 +61,13 @@ function renderPage(caseDetails) {
   document.getElementById('lookup-section').style.display = 'none';
   document.getElementById('main-content').style.display = 'block';
   document.getElementById('page-header').textContent = `Add Documents to Case Nr. ${caseDetails.id}`;
-  
+
   const statusList = document.getElementById('status-list');
   statusList.innerHTML = '';
   // The original code used JSON.parse, but Apps Script often returns objects directly.
   // We'll check if it's a string first for safety.
-  const checklist = typeof caseDetails.document_checklist === 'string' 
-    ? JSON.parse(caseDetails.document_checklist || '{}') 
+  const checklist = typeof caseDetails.document_checklist === 'string'
+    ? JSON.parse(caseDetails.document_checklist || '{}')
     : (caseDetails.document_checklist || {});
 
   for (const docName in checklist) {
@@ -88,13 +88,13 @@ function renderPage(caseDetails) {
       hasSubmittableDocs = true;
     }
   }
-  
+
   const uploadButton = document.querySelector('#upload-form button');
   if (!hasSubmittableDocs) {
     docSelect.innerHTML = '<option disabled>All documents have been submitted</option>';
     if (uploadButton) uploadButton.disabled = true;
   } else {
-     if (uploadButton) uploadButton.disabled = false;
+    if (uploadButton) uploadButton.disabled = false;
   }
 }
 
@@ -103,16 +103,22 @@ function handleFormSubmit(event) {
   const fileInput = document.getElementById('file-input');
   const file = fileInput ? fileInput.files[0] : null;
   const documentName = document.getElementById('document-type-select').value;
-  
+
   if (!file) {
     showMessage('Please select a file to upload.', true);
     return;
   }
+
+  if (file.type !== 'application/pdf') {
+    showMessage('Invalid file type. Please upload a PDF.', true);
+    return;
+  }
+
   showLoader(true);
   showMessage('');
 
   const reader = new FileReader();
-  reader.onload = function(e) {
+  reader.onload = function (e) {
     const fileData = e.target.result;
     const fileObject = {
       name: file.name,
@@ -135,6 +141,6 @@ function uploadSuccess(newFileId) {
 }
 
 function uploadError(error) {
-    showLoader(false);
-    showMessage(error.message, true);
+  showLoader(false);
+  showMessage(error.message, true);
 }

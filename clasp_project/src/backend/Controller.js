@@ -4,6 +4,8 @@
  * for the frontend (WebApp.gs) or triggers (Code.gs).
  */
 
+import { appendRow_ } from "./Database";
+
 
 export const REQUIRED_DOCUMENTS = ["Bank Details", "Learning Agreement", "Intern Agreement"];
 
@@ -42,7 +44,7 @@ export function getOnboardingDetails(caseId) {
         if (!caseDetails) return null;
 
         // Removes Date Object from starting date
-        if (caseDetails.intern_starting_date instanceof Date){
+        if (caseDetails.intern_starting_date instanceof Date) {
             caseDetails.intern_starting_date = caseDetails.intern_starting_date.toISOString();
         }
 
@@ -167,28 +169,28 @@ export function addCase(caseData) {
  * @returns {string} The ID of the newly created file.
  */
 export function submitDocumentForReview(caseId, documentName, fileObject) {
-  const targetCase = getRowById_('OnboardingCases', caseId);
-  if (!targetCase) throw new Error(`Case with ID "${caseId}" not found.`);
+    const targetCase = getRowById_('OnboardingCases', caseId);
+    if (!targetCase) throw new Error(`Case with ID "${caseId}" not found.`);
 
-  const checklist = JSON.parse(targetCase.document_checklist || '{}');
-  const documentState = checklist[documentName];
-  if (!documentState) throw new Error(`"${documentName}" is not a required document.`);
-  if (['submitted_for_review', 'approved'].includes(documentState.status)) {
-    throw new Error(`Cannot submit "${documentName}"; status is "${documentState.status}".`);
-  }
+    const checklist = JSON.parse(targetCase.document_checklist || '{}');
+    const documentState = checklist[documentName];
+    if (!documentState) throw new Error(`"${documentName}" is not a required document.`);
+    if (['submitted_for_review', 'approved'].includes(documentState.status)) {
+        throw new Error(`Cannot submit "${documentName}"; status is "${documentState.status}".`);
+    }
 
-  // 1. Save the file to Drive and get its ID.
-  const fileBlob = Utilities.newBlob(fileObject.bytes, fileObject.mimeType, fileObject.name);
-  const newFileId = saveFileToDrive_(caseId, fileBlob);
-  if (!newFileId) throw new Error("Failed to save file to Drive.");
+    // 1. Save the file to Drive and get its ID.
+    const fileBlob = Utilities.newBlob(fileObject.bytes, fileObject.mimeType, fileObject.name);
+    const newFileId = saveFileToDrive_(caseId, fileBlob);
+    if (!newFileId) throw new Error("Failed to save file to Drive.");
 
-  // 2. Prepare and write the updated checklist to the database.
-  documentState.status = 'submitted_for_review';
-  documentState.fileId = newFileId;
-  const updatedChecklistJson = JSON.stringify(checklist);
-  updateCell_('OnboardingCases', caseId, 'document_checklist', updatedChecklistJson);
-  
-  return newFileId; // Return the new ID for use in other functions.
+    // 2. Prepare and write the updated checklist to the database.
+    documentState.status = 'submitted_for_review';
+    documentState.fileId = newFileId;
+    const updatedChecklistJson = JSON.stringify(checklist);
+    updateCell_('OnboardingCases', caseId, 'document_checklist', updatedChecklistJson);
+
+    return newFileId; // Return the new ID for use in other functions.
 }
 
 // A simple map to look up user emails. In a real app, this might come from another sheet or the Directory API.
@@ -202,34 +204,39 @@ export const OWNER_EMAIL_MAP = {
  * [PUBLIC] Adds a new task, creates a calendar event, and sends a notification.
  * This function is now the central point for all task-based notifications.
  */
-export function addTask(taskData) {
-  // 1. Validate mandatory fields.
-  const mandatoryFields = { title: taskData.title, owner: taskData.owner, dueDate: taskData.dueDate };
-  for (const [field, value] of Object.entries(mandatoryFields)) {
-    if (!value) throw new Error(`Mandatory field "${field}" is missing.`);
-  }
+export function addTask(caseId, taskData) {
+    // 1. Validate mandatory fields.
+    const mandatoryFields = { title: taskData.title, owner: taskData.owner, dueDate: taskData.dueDate };
+    for (const [field, value] of Object.entries(mandatoryFields)) {
+        if (!value) throw new Error(`Mandatory field "${field}" is missing.`);
+    }
 
-  // 2. Prepare the task object and save it to the database.
-  const newTask = {
-    id: `T-${Date.now()}`,
-    title: taskData.title,
-    owner: taskData.owner,
-    due_date: new Date(taskData.dueDate),
-    status: 'Pending'
-  };
-  appendRow_('Tasks', newTask);
+    // 2. Prepare the task object and save it to the database.
+    const newTask = {
+        id: `T-${Date.now()}`,
+        title: taskData.title,
+        owner: taskData.owner,
+        due_date: new Date(taskData.dueDate),
+        status: 'Pending'
+    };
+    appendRow_('Tasks', newTask);
 
-  // 3. Trigger API calls for notification.
-  const ownerEmail = getRoleEmails_(taskData.owner)[0] || OWNER_EMAIL_MAP[taskData.owner];
-  if (ownerEmail) {
-    createCalendarEvent_(ownerEmail, newTask.title, newTask.due_date);
+    // Update the 'checklist' field in the 'OnboardingCases' sheet with the new task's ID.
+    this.updateCaseField(caseId, 'checklist', newTask.id);
 
-    const subject = `New Task Assigned: ${newTask.title}`;
-    const body = `Hello,\n\nA new task has been assigned to you:\n\nTask: ${newTask.title}\nDue Date: ${newTask.due_date.toLocaleDateString('de-DE')}\n\n${taskData.body || ''}`;
-    sendEmail_(ownerEmail, subject, body);
-  }
+    // 3. Trigger API calls for notification.
+    //TODO replace with role based email:
+    // const ownerEmail = getRoleEmails_(taskData.owner)[0] || OWNER_EMAIL_MAP[taskData.owner];
+    const ownerEmail = 'pedroaasanchez@gmail.com'
+    if (ownerEmail) {
+        createCalendarEvent_(ownerEmail, newTask.title, newTask.due_date);
 
-  return newTask;
+        const subject = `New Task Assigned: ${newTask.title}`;
+        const body = `Hello,\n\nA new task has been assigned to you:\n\nTask: ${newTask.title}\nDue Date: ${newTask.due_date.toLocaleDateString('de-DE')}\n\n${taskData.body || ''}`;
+        sendEmail_(ownerEmail, subject, body);
+    }
+
+    return newTask;
 }
 
 /**
@@ -326,13 +333,13 @@ export function checkAndAssignInventory(caseId) {
     if (availableLaptop && availablePhone) {
         assignDeviceInPodio_(availableLaptop.id, internName);
         assignDeviceInPodio_(availablePhone.id, internName);
-        updateCaseField(caseId, 'assigned_devices', availableLaptop.id);
-        updateCaseField(caseId, 'assigned_devices', availablePhone.id);
+        this.updateCaseField(caseId, 'assigned_devices', availableLaptop.id);
+        this.updateCaseField(caseId, 'assigned_devices', availablePhone.id);
     } else {
         const missingItems = [];
         if (!availableLaptop) missingItems.push('Laptop');
         if (!availablePhone) missingItems.push('Phone');
-        addTask({
+        this.addTask(caseId, {
             title: `Missing IT equipment for ${internName}: ${missingItems.join(', ')}`,
             owner: 'IT Admin',
             dueDate: caseDetails.intern_starting_date,
@@ -346,7 +353,7 @@ export function checkAndAssignInventory(caseId) {
     if (availableKeys) {
         assignLogisticsInPodio_(availableKeys.id, internName);
     } else {
-        addTask({
+        this.addTask(caseId, {
             title: `Missing Keys for ${internName}`,
             owner: "Erika Musterfrau",
             dueDate: caseDetails.intern_starting_date
@@ -362,22 +369,22 @@ export function checkAndAssignInventory(caseId) {
  * @returns {Object|null} The found case object, or null.
  */
 export function findCaseByTerm(searchTerm) {
-  if (!searchTerm) return null;
-  const allCases = getAllRows_('OnboardingCases');
-  const lowerCaseTerm = searchTerm.toLowerCase();
-  
-  // This logic now checks for an exact match on both ID and full_name.
-  const foundCase = allCases.find(c => 
-    c.id.toLowerCase() === lowerCaseTerm || 
-    c.full_name.toLowerCase() === lowerCaseTerm
-  );
+    if (!searchTerm) return null;
+    const allCases = getAllRows_('OnboardingCases');
+    const lowerCaseTerm = searchTerm.toLowerCase();
 
-  // Sanitize the date object before returning.
-  if (foundCase && foundCase.intern_starting_date instanceof Date) {
-      foundCase.intern_starting_date = foundCase.intern_starting_date.toISOString();
-  }
+    // This logic now checks for an exact match on both ID and full_name.
+    const foundCase = allCases.find(c =>
+        c.id.toLowerCase() === lowerCaseTerm ||
+        c.full_name.toLowerCase() === lowerCaseTerm
+    );
 
-  return foundCase || null;
+    // Sanitize the date object before returning.
+    if (foundCase && foundCase.intern_starting_date instanceof Date) {
+        foundCase.intern_starting_date = foundCase.intern_starting_date.toISOString();
+    }
+
+    return foundCase || null;
 }
 
 /**
@@ -386,16 +393,16 @@ export function findCaseByTerm(searchTerm) {
  * @returns {Date} The calculated future date.
  */
 export function getNBusinessDaysFromNow_(n) {
-  const date = new Date();
-  let addedDays = 0;
-  while (addedDays < n) {
-    date.setDate(date.getDate() + 1);
-    const dayOfWeek = date.getDay(); // Sunday = 0, Saturday = 6
-    if (dayOfWeek !== 0 && dayOfWeek !== 6) {
-      addedDays++;
+    const date = new Date();
+    let addedDays = 0;
+    while (addedDays < n) {
+        date.setDate(date.getDate() + 1);
+        const dayOfWeek = date.getDay(); // Sunday = 0, Saturday = 6
+        if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+            addedDays++;
+        }
     }
-  }
-  return date;
+    return date;
 }
 
 /**
@@ -404,20 +411,24 @@ export function getNBusinessDaysFromNow_(n) {
  * @returns {Object} The new task object created for the admin review.
  */
 export function handleDocumentUpload(caseId, documentName, fileObject) {
-  // 1. Save the file and update the database record.
-  const newFileId = this.submitDocumentForReview(caseId, documentName, fileObject);
-  const fileUrl = `https://drive.google.com/file/d/${newFileId}`;
+    // 1. Security Check: only allow pdfs.
+    if (fileObject.mimeType !== 'application/pdf') {
+        throw new Error("Security check failed: Only PDF files are allowed.");
+    }
+    // 2. Save the file and update the database record.
+    const newFileId = this.submitDocumentForReview(caseId, documentName, fileObject);
+    const fileUrl = `https://drive.google.com/file/d/${newFileId}`;
 
-  // 2. Create a review task for the admin.
-  const targetCase = getRowById_('OnboardingCases', caseId);
-  const reviewDueDate = getNBusinessDaysFromNow_(3);
+    // 3. Create a review task for the admin.
+    const targetCase = getRowById_('OnboardingCases', caseId);
+    const reviewDueDate = getNBusinessDaysFromNow_(3);
 
-  const reviewTask = {
-    title: `Review ${documentName} for ${targetCase.full_name}`,
-    owner: 'Berlin Admin', // Or a Google Group email like 'berlin-admins@example.com'
-    dueDate: reviewDueDate,
-    body: `Please review the submitted document here: ${fileUrl}`
-  };
+    const reviewTask = {
+        title: `Review ${documentName} for ${targetCase.full_name}`,
+        owner: 'Berlin Admin', // Or a Google Group email like 'berlin-admins@example.com'
+        dueDate: reviewDueDate,
+        body: `Please review the submitted document here: ${fileUrl}`
+    };
 
-  return this.addTask(reviewTask);
+    return this.addTask(caseId, reviewTask);
 }
