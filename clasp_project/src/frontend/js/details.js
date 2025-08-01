@@ -1,26 +1,52 @@
+// --- MODULE-LEVEL STATE ---
+// These are scoped to this module, not the global window object.
 let currentCaseData = {};
-let WEB_APP_URL = '';
+let webAppUrl = '';
+let caseId = ''; // We'll store the case ID here for module-wide access.
 
-window.addEventListener('load', function () {
-  google.script.run.withSuccessHandler(function(url) {
-    WEB_APP_URL = url;
-    document.getElementById('back-button').href = url;
+// --- INITIALIZATION ---
 
-    const caseId = "<?= caseId ?>"; 
+/**
+ * The main function to initialize the page. It accepts the case ID as an
+ * argument, making it easy to call directly from a test.
+ * @param {string} idFromScriptlet The case ID provided by the Apps Script template.
+ */
+export function initialize(idFromScriptlet) {
+  caseId = idFromScriptlet; // Store the ID for other functions to use.
+
+  // Attach event listeners programmatically instead of using inline 'onclick'.
+  document.getElementById('save-button').addEventListener('click', saveChanges);
+  document.getElementById('back-button').addEventListener('click', goBack);
+
+  google.script.run.withSuccessHandler(url => {
+    webAppUrl = url;
+    document.getElementById('back-button').href = url; // Set the href for right-click/new tab functionality.
+
     if (caseId) {
       google.script.run
         .withSuccessHandler(renderPage)
         .withFailureHandler(showError)
         .getOnboardingDetails(caseId);
     } else {
-      showError({ message: "No Case ID provided in the URL." });
+      showError({ message: "No Case ID provided." });
     }
   }).getWebAppUrl();
+}
+
+/**
+ * This event listener is the bridge between the browser/Apps Script environment
+ * and our testable module. It runs on page load and passes the server-provided
+ * case ID into our initialize function.
+ */
+window.addEventListener('load', () => {
+  // This preserves the original functionality of using the scriptlet.
+  const id = "<?= caseId ?>";
+  initialize(id);
 });
 
-// Make functions globally available so inline `onclick` can call them.
-window.saveChanges = saveChanges;
-window.goBack = goBack;
+
+// --- HELPER FUNCTIONS ---
+// These are now internal to the module.
 
 function renderPage(caseDetails) {
   if (!caseDetails) {
@@ -72,7 +98,6 @@ function saveChanges() {
   saveButton.disabled = true;
   saveButton.textContent = 'Saving...';
 
-  const caseId = currentCaseData.id;
   const updates = [];
   const fieldsToUpdate = {
       office: document.getElementById('office-input').value,
@@ -82,7 +107,8 @@ function saveChanges() {
   };
 
   for (const field in fieldsToUpdate) {
-    if (currentCaseData[field] !== fieldsToUpdate[field]) {
+    // Ensure we are comparing with the same types and handle null/undefined cases
+    if (String(currentCaseData[field] || '') !== String(fieldsToUpdate[field])) {
       updates.push({ fieldName: field, newValue: fieldsToUpdate[field] });
     }
   }
@@ -99,6 +125,7 @@ function saveChanges() {
         alert('Changes saved successfully!');
         saveButton.disabled = false;
         saveButton.textContent = 'Save Changes';
+        // Re-fetch details to ensure the UI reflects the saved state
         google.script.run.withSuccessHandler(renderPage).getOnboardingDetails(caseId);
     })
     .withFailureHandler(showError)
@@ -106,8 +133,8 @@ function saveChanges() {
 }
     
 function goBack() {
-  if (WEB_APP_URL) {
-    window.location.href = WEB_APP_URL;
+  if (webAppUrl) {
+    window.location.href = webAppUrl;
   }
 }
 
