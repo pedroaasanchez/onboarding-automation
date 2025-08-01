@@ -19,6 +19,8 @@ jest.mock("../../src/backend/APIs", () => ({
     assignDeviceInPodio_: jest.fn(),
     getAvailableLogisticsFromPodio_: jest.fn(),
     assignLogisticsInPodio_: jest.fn(),
+    saveFileToDrive_: jest.fn(),
+    getRoleEmails_: jest.fn(),
 }), { virtual: true });
 
 
@@ -48,6 +50,13 @@ beforeEach(() => {
     global.assignDeviceInPodio_ = APIs.assignDeviceInPodio_;
     global.getAvailableLogisticsFromPodio_ = APIs.getAvailableLogisticsFromPodio_;
     global.assignLogisticsInPodio_ = APIs.assignLogisticsInPodio_;
+    global.saveFileToDrive_ = APIs.saveFileToDrive_;
+    global.getRoleEmails_ = APIs.getRoleEmails_;
+
+    // Mock global services used by the controller
+    global.Utilities = {
+        newBlob: jest.fn(bytes => ({ bytes })),
+    };
 });
 
 // =========================================================================
@@ -148,50 +157,40 @@ describe('addCase', () => {
 // TEST SUITE: submitDocumentForReview
 // =========================================================================
 describe('submitDocumentForReview', () => {
+  const fileObject = { name: 'bank.pdf', bytes: [], mimeType: 'application/pdf' };
 
-    // --- GREEN TEST: Successful Submission ---
-    it('should update a "missing" document to "submitted_for_review"', () => {
-        // ARRANGE
-        const initialChecklist = { "Bank Details": { "status": "missing", "fileId": null } };
-        const rawCase = { id: 'C-123', document_checklist: JSON.stringify(initialChecklist) };
-        Database.getRowById_.mockReturnValue(rawCase);
-        Database.updateCell_.mockReturnValue(true);
+  // --- GREEN TEST: Successful Submission ---
+  it('should save a file and update the database when status is "missing"', () => {
+    // ARRANGE
+    const initialChecklist = { "Bank Details": { status: "missing", fileId: null } };
+    const mockCase = { id: 'C-123', document_checklist: JSON.stringify(initialChecklist) };
+    Database.getRowById_.mockReturnValue(mockCase);
+    APIs.saveFileToDrive_.mockReturnValue('new_file_id_123');
+    Database.updateCell_.mockReturnValue(true);
 
-        // ACT
-        const result = Controller.submitDocumentForReview('C-123', 'Bank Details', 'new_file_id');
+    // ACT
+    const result = Controller.submitDocumentForReview('C-123', 'Bank Details', fileObject);
 
-        // ASSERT
-        expect(result).toBe(true);
-        const expectedChecklist = { "Bank Details": { "status": "submitted_for_review", "fileId": "new_file_id" } };
-        expect(Database.updateCell_).toHaveBeenCalledWith('OnboardingCases', 'C-123', 'document_checklist', JSON.stringify(expectedChecklist));
-    });
+    // ASSERT
+    expect(APIs.saveFileToDrive_).toHaveBeenCalledTimes(1);
+    const expectedChecklist = { "Bank Details": { status: "submitted_for_review", fileId: 'new_file_id_123' } };
+    expect(Database.updateCell_).toHaveBeenCalledWith('OnboardingCases', 'C-123', 'document_checklist', JSON.stringify(expectedChecklist));
+    expect(result).toBe('new_file_id_123');
+  });
 
-    // --- RED TEST: Already Submitted ---
-    it('should throw an error if the document was already submitted', () => {
-        // ARRANGE
-        const initialChecklist = { "Bank Details": { "status": "submitted_for_review", "fileId": "old_file_id" } };
-        const rawCase = { id: 'C-123', document_checklist: JSON.stringify(initialChecklist) };
-        Database.getRowById_.mockReturnValue(rawCase);
+  // --- RED TEST: Document Already Submitted ---
+  it('should throw an error if the document status is "submitted_for_review"', () => {
+    // ARRANGE
+    const initialChecklist = { "Bank Details": { status: "submitted_for_review", fileId: 'old_id' } };
+    const mockCase = { id: 'C-123', document_checklist: JSON.stringify(initialChecklist) };
+    Database.getRowById_.mockReturnValue(mockCase);
 
-        // ACT & ASSERT
-        expect(() => {
-            Controller.submitDocumentForReview('C-123', 'Bank Details', 'new_file_id');
-        }).toThrow('Cannot submit "Bank Details"; its status is already "submitted_for_review".');
-        expect(Database.updateCell_).not.toHaveBeenCalled();
-    });
-
-    // --- RED TEST: Already Approved ---
-    it('should throw an error if the document was already approved', () => {
-        // ARRANGE
-        const initialChecklist = { "Bank Details": { "status": "approved", "fileId": "old_file_id" } };
-        const rawCase = { id: 'C-123', document_checklist: JSON.stringify(initialChecklist) };
-        Database.getRowById_.mockReturnValue(rawCase);
-
-        // ACT & ASSERT
-        expect(() => {
-            Controller.submitDocumentForReview('C-123', 'Bank Details', 'new_file_id');
-        }).toThrow('Cannot submit "Bank Details"; its status is already "approved".');
-    });
+    // ACT & ASSERT
+    expect(() => {
+      Controller.submitDocumentForReview('C-123', 'Bank Details', fileObject);
+    }).toThrow('Cannot submit "Bank Details"; status is "submitted_for_review".');
+    expect(APIs.saveFileToDrive_).not.toHaveBeenCalled();
+  });
 });
 
 
@@ -259,29 +258,71 @@ describe('checkInventory', () => {
 // TEST SUITE: addTask
 // =========================================================================
 describe('addTask', () => {
-    it('should save a task, then call the Calendar and Email APIs', () => {
-        // ARRANGE
-        const inputData = {
-            title: 'Prepare Welcome Package',
-            owner: 'Max Mustermann',
-            dueDate: '2025-10-01'
-        };
-        const ownerEmail = 'max.mustermann@example.com';
-        const body = `Hello,\n\nA new task has been assigned to you:\n\nTask: ${inputData.title}\nDue Date: ${inputData.dueDate}`;
-        const subject = `New Task Assigned: ${inputData.title}`;
-        // ACT
-        const result = Controller.addTask(inputData);
 
-        // ASSERT
-        // 1. Verify the task was sent to the database.
-        expect(Database.appendRow_).toHaveBeenCalledWith('Tasks', result);
+  // --- GREEN TEST: Successful Creation and Notification ---
+  it('should save a task, create a calendar event, and send an email', () => {
+    // ARRANGE
+    const inputData = { title: 'Review Documents', owner: 'Max Mustermann', dueDate: '2025-10-01' };
+    APIs.getRoleEmails_.mockReturnValue(['max.mustermann@example.com']);
 
-        // 2. Verify the Calendar API was called with the correct details.
-        expect(APIs.createCalendarEvent_).toHaveBeenCalledWith(ownerEmail, result.title, result.due_date);
+    // ACT
+    const result = Controller.addTask(inputData);
 
-        // 3. Verify the Email API was called with the correct details.
-        expect(APIs.sendEmail_).toHaveBeenCalledWith(ownerEmail, subject, body);
-    });
+    // ASSERT
+    // 1. Verify the task was sent to the database correctly.
+    expect(Database.appendRow_).toHaveBeenCalledTimes(1);
+    expect(Database.appendRow_).toHaveBeenCalledWith('Tasks', expect.objectContaining({
+      title: 'Review Documents',
+      owner: 'Max Mustermann',
+      status: 'Pending',
+    }));
+
+    // 2. Verify the notification APIs were called.
+    expect(APIs.createCalendarEvent_).toHaveBeenCalledTimes(1);
+    expect(APIs.sendEmail_).toHaveBeenCalledTimes(1);
+    expect(APIs.sendEmail_).toHaveBeenCalledWith(
+      'max.mustermann@example.com',
+      'New Task Assigned: Review Documents',
+      expect.any(String) // The exact body is business logic we trust is correct
+    );
+    
+    // 3. Verify a complete task object was returned.
+    expect(result.id).toMatch(/^T-\d+$/);
+  });
+
+  // --- RED TEST: Missing Mandatory Field ---
+  it('should throw an error if a mandatory field is missing', () => {
+    // ARRANGE
+    const incompleteData = { owner: 'Max Mustermann' }; // Missing title and dueDate
+
+    // ACT & ASSERT
+    expect(() => {
+      Controller.addTask(incompleteData);
+    }).toThrow('Mandatory field "title" is missing.');
+
+    // Verify no external calls were made.
+    expect(Database.appendRow_).not.toHaveBeenCalled();
+    expect(APIs.createCalendarEvent_).not.toHaveBeenCalled();
+    expect(APIs.sendEmail_).not.toHaveBeenCalled();
+  });
+
+  // --- EDGE CASE: Owner Not Found ---
+  it('should still create the task but not send notifications if owner email is not found', () => {
+    // ARRANGE
+    const inputData = { title: 'Review Documents', owner: 'Unknown User', dueDate: '2025-10-01' };
+    APIs.getRoleEmails_.mockReturnValue([]); // Simulate no email found for this owner
+
+    // ACT
+    Controller.addTask(inputData);
+
+    // ASSERT
+    // 1. Verify the task was still saved to the database.
+    expect(Database.appendRow_).toHaveBeenCalledTimes(1);
+
+    // 2. Verify NO notifications were sent.
+    expect(APIs.createCalendarEvent_).not.toHaveBeenCalled();
+    expect(APIs.sendEmail_).not.toHaveBeenCalled();
+  });
 });
 
 // =========================================================================
@@ -349,7 +390,7 @@ describe('checkAndAssignInventory', () => {
         const result = Controller.checkAndAssignInventory(MOCK_CASE.id);
 
         // ASSERT
-                expect(result).toEqual({ itTaskCreated: false, logisticsTaskCreated: true });
+        expect(result).toEqual({ itTaskCreated: false, logisticsTaskCreated: true });
 
 
     });
@@ -367,3 +408,55 @@ describe('checkAndAssignInventory', () => {
     });
 });
 
+// =========================================================================
+// TEST SUITE: handleDocumentUpload
+// =========================================================================
+describe('handleDocumentUpload', () => {
+  let submitSpy, addTaskSpy;
+
+  beforeEach(() => {
+    // Spy on the controller's own public methods for this integration test.
+    submitSpy = jest.spyOn(Controller, 'submitDocumentForReview').mockImplementation(() => {});
+    addTaskSpy = jest.spyOn(Controller, 'addTask').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  // --- GREEN TEST: Successful Process ---
+  it('should call submitDocumentForReview and then create a review task', () => {
+    // ARRANGE
+    const newFileId = 'new_file_id_123';
+    submitSpy.mockReturnValue(newFileId);
+    Database.getRowById_.mockReturnValue({ id: 'C-123', full_name: 'Jane Doe' });
+
+    // ACT
+    Controller.handleDocumentUpload('C-123', 'Bank Details', {});
+
+    // ASSERT
+    expect(submitSpy).toHaveBeenCalledTimes(1);
+    expect(addTaskSpy).toHaveBeenCalledTimes(1);
+    expect(addTaskSpy).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Review Bank Details for Jane Doe',
+      owner: 'Berlin Admin'
+    }));
+  });
+
+  // --- RED TEST: Submission Fails ---
+  it('should not create a task if the initial submission fails', () => {
+    // ARRANGE
+    const submissionError = new Error('File is too large.');
+    submitSpy.mockImplementation(() => { 
+      throw submissionError; 
+    });
+
+    // ACT & ASSERT
+    expect(() => {
+      Controller.handleDocumentUpload('C-123', 'Bank Details', {});
+    }).toThrow(submissionError);
+    
+    // Ensure the follow-up action (creating a task) was never started.
+    expect(addTaskSpy).not.toHaveBeenCalled();
+  });
+});

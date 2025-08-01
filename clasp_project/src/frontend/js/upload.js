@@ -123,7 +123,7 @@ function handleFormSubmit(event) {
     google.script.run
       .withSuccessHandler(uploadSuccess)
       .withFailureHandler(uploadError)
-      .uploadDocumentAndLinkToCase(currentCaseData.id, documentName, fileObject);
+      .handleDocumentUpload(currentCaseData.id, documentName, fileObject);
   };
   reader.readAsArrayBuffer(file);
 }
