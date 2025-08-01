@@ -18,7 +18,7 @@ export default {
     copy({
       targets: [
         { src: 'appsscript.json', dest: 'dist/' },
-        { src: 'src/index.html', dest: 'dist/' },
+        { src: 'src/html_files/*', dest: 'dist/' },
         { src: 'src/Triggers.js', dest: 'dist/' }
       ]
     }),

@@ -29,4 +29,12 @@ function getUserName(){
   return exports.getUserName();
 }
 
+function getWebAppUrl(){
+  return exports.getWebAppUrl();
+}
+
+function updateMultipleCaseFields(caseId, updates){
+  return exports.updateMultipleCaseFields(caseId, updates);
+}
+
 // ... create a simple wrapper like this for EVERY function your frontend needs to call.

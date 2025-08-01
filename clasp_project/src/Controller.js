@@ -12,22 +12,22 @@ export const REQUIRED_DOCUMENTS = ["Bank Details", "Learning Agreement", "Intern
  * @returns {Array<Object>} A cleaned array of onboarding case objects.
  */
 export function getOnboardings() {
-  try {
-    const allCases = getAllRows_('OnboardingCases');
+    try {
+        const allCases = getAllRows_('OnboardingCases');
 
-    const sanitizedCases = allCases.map(caseObject => {
-      if (caseObject.intern_starting_date instanceof Date) {
-        caseObject.intern_starting_date = caseObject.intern_starting_date.toISOString();
-      }
-      return caseObject;
-    });
-    
-    return sanitizedCases;
+        const sanitizedCases = allCases.map(caseObject => {
+            if (caseObject.intern_starting_date instanceof Date) {
+                caseObject.intern_starting_date = caseObject.intern_starting_date.toISOString();
+            }
+            return caseObject;
+        });
 
-  } catch (e) {
-    console.error(`Error in getOnboardings: ${e.message}`);
-    return [];
-  }
+        return sanitizedCases;
+
+    } catch (e) {
+        console.error(`Error in getOnboardings: ${e.message}`);
+        return [];
+    }
 }
 
 /**
@@ -36,49 +36,67 @@ export function getOnboardings() {
  * @returns {Object|null} A fully populated object for the onboarding case.
  */
 export function getOnboardingDetails(caseId) {
-    const caseDetails = getRowById_('OnboardingCases', caseId);
-    if (!caseDetails) return null;
+    try {
+        const caseDetails = getRowById_('OnboardingCases', caseId);
+        console.log(`Retrieved following data for case ID ${caseId}: ${JSON.stringify(caseDetails)}`);
+        if (!caseDetails) return null;
 
-    // --- This logic remains the same ---
-    // Populate the checklist with full task objects.
-    if (caseDetails.checklist && caseDetails.checklist.length > 2) {
-        const taskIds = JSON.parse(caseDetails.checklist);
-        const allTasks = getAllRows_('Tasks');
-        caseDetails.checklist = allTasks.filter(task => taskIds.includes(task.id));
-    } else {
-        caseDetails.checklist = [];
-    }
-
-    // Populate assigned devices with full device objects.
-    if (caseDetails.assigned_devices && caseDetails.assigned_devices.length > 2) {
-        const deviceIds = JSON.parse(caseDetails.assigned_devices);
-        const allDevices = getAllRows_('IT_Inventory_Example');
-        caseDetails.assigned_devices = allDevices.filter(device => deviceIds.includes(device.id));
-    } else {
-        caseDetails.assigned_devices = [];
-    }
-
-    // --- UPDATED LOGIC for Document Checklist ---
-    // The old "uploaded_documents" logic is removed.
-    // The new logic parses the checklist object and builds URLs from file IDs.
-    if (caseDetails.document_checklist && caseDetails.document_checklist.length > 2) {
-        const checklist = JSON.parse(caseDetails.document_checklist);
-        // Loop through each required document (e.g., "Bank Details") in the checklist.
-        for (const docName in checklist) {
-            const docInfo = checklist[docName];
-            if (docInfo.fileId) {
-                // If a fileId exists, convert it to a full URL.
-                docInfo.fileUrl = `https://drive.google.com/file/d/${docInfo.fileId}`;
-            } else {
-                docInfo.fileUrl = null;
-            }
+        // Removes Date Object from starting date
+        if (caseDetails.intern_starting_date instanceof Date){
+            caseDetails.intern_starting_date = caseDetails.intern_starting_date.toISOString();
         }
-        caseDetails.document_checklist = checklist;
-    } else {
-        caseDetails.document_checklist = {};
-    }
 
-    return caseDetails;
+        // Populate the checklist with full task objects.
+        if (caseDetails.checklist && caseDetails.checklist.length > 2) {
+            const taskIds = JSON.parse(caseDetails.checklist);
+            const allTasks = getAllRows_('Tasks');
+
+            let populatedTasks = allTasks.filter(task => taskIds.includes(task.id));
+
+            populatedTasks = populatedTasks.map(task => {
+                if (task.due_date instanceof Date) {
+                    task.due_date = task.due_date.toISOString();
+                }
+                return task;
+            });
+            caseDetails.checklist = populatedTasks;
+        } else {
+            caseDetails.checklist = [];
+        }
+
+        // Populate assigned devices with full device objects.
+        if (caseDetails.assigned_devices && caseDetails.assigned_devices.length > 2) {
+            const deviceIds = JSON.parse(caseDetails.assigned_devices);
+            const allDevices = getAllRows_('IT_Inventory_Example');
+            caseDetails.assigned_devices = allDevices.filter(device => deviceIds.includes(device.id));
+        } else {
+            caseDetails.assigned_devices = [];
+        }
+
+        // Parses the checklist object and builds URLs from file IDs.
+        if (caseDetails.document_checklist && caseDetails.document_checklist.length > 2) {
+            const checklist = JSON.parse(caseDetails.document_checklist);
+            // Loop through each required document (e.g., "Bank Details") in the checklist.
+            for (const docName in checklist) {
+                const docInfo = checklist[docName];
+                if (docInfo.fileId) {
+                    // If a fileId exists, convert it to a full URL.
+                    docInfo.fileUrl = `https://drive.google.com/file/d/${docInfo.fileId}`;
+                } else {
+                    docInfo.fileUrl = null;
+                }
+            }
+            caseDetails.document_checklist = checklist;
+        } else {
+            caseDetails.document_checklist = {};
+        }
+
+        console.log(`returning case object: ${JSON.stringify(caseDetails)}`);
+        return caseDetails;
+    } catch (e) {
+        console.error(`Error in getOnboardingDetails for caseId ${caseId}: ${e.message}`);
+        return null;
+    }
 }
 
 /**
@@ -265,25 +283,44 @@ export function checkInventory() {
  * @returns {boolean} True if the update was successful.
  */
 export function updateCaseField(caseId, fieldName, newValue) {
-  const arrayFields = ['checklist', 'assigned_devices']; // Note: 'uploaded_documents' is handled by addDocument
+    const arrayFields = ['checklist', 'assigned_devices']; // Note: 'uploaded_documents' is handled by addDocument
 
-  if (arrayFields.includes(fieldName)) {
-    // APPEND LOGIC for array-type fields
-    const targetCase = getRowById_('OnboardingCases', caseId);
-    if (!targetCase) return false;
-    
-    let items = [];
-    const existingData = targetCase[fieldName];
-    if (existingData && existingData.length > 2) {
-      items = JSON.parse(existingData);
+    if (arrayFields.includes(fieldName)) {
+        // APPEND LOGIC for array-type fields
+        const targetCase = getRowById_('OnboardingCases', caseId);
+        if (!targetCase) return false;
+
+        let items = [];
+        const existingData = targetCase[fieldName];
+        if (existingData && existingData.length > 2) {
+            items = JSON.parse(existingData);
+        }
+        items.push(newValue);
+        const updatedJson = JSON.stringify(items);
+        return updateCell_('OnboardingCases', caseId, fieldName, updatedJson);
+    } else {
+        // REPLACE LOGIC for all other field types
+        return updateCell_('OnboardingCases', caseId, fieldName, newValue);
     }
-    items.push(newValue);
-    const updatedJson = JSON.stringify(items);
-    return updateCell_('OnboardingCases', caseId, fieldName, updatedJson);
-  } else {
-    // REPLACE LOGIC for all other field types
-    return updateCell_('OnboardingCases', caseId, fieldName, newValue);
-  }
+}
+
+/**
+ * [PUBLIC] Updates multiple fields for a case in a single operation.
+ * @param {string} caseId The ID of the case.
+ * @param {Array<Object>} updates An array of update objects, e.g., [{fieldName: 'status', newValue: 'Active'}]
+ */
+export function updateMultipleCaseFields(caseId, updates) {
+    try {
+        updates.forEach(update => {
+            let success = updateCaseField(caseId, update.fieldName, update.newValue);
+            if (!success) {
+                throw new Error(`Field ${update.fieldName} could not be updated!`);
+            }
+        });
+    } catch (e) {
+        console.error(`Failed to update multiple fields for case ${caseId}: ${e.message}`);
+        throw new Error(`Failed to save changes: ${e.message}`);
+    }
 }
 
 /**
@@ -326,12 +363,12 @@ export function checkAndAssignInventory(caseId) {
     if (availableKeys) {
         assignLogisticsInPodio_(availableKeys.id, internName);
     } else {
-            addTask({
-                title: `Missing Keys for ${internName}`,
-                owner: "Erika Musterfrau",
-                dueDate: caseDetails.intern_starting_date
-            });
-            actionsTaken.logisticsTaskCreated = true;
+        addTask({
+            title: `Missing Keys for ${internName}`,
+            owner: "Erika Musterfrau",
+            dueDate: caseDetails.intern_starting_date
+        });
+        actionsTaken.logisticsTaskCreated = true;
     }
     return actionsTaken;
 }
