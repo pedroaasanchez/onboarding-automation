@@ -164,10 +164,12 @@ export function generateAgreementFromTemplate_(caseDetails) {
  */
 export function sendEmailFromTemplate_(recipient, templateName, placeholders, options) {
   try {
-    const templateFolder = DriveApp.getFoldersByName('templates').next();
-    const templateFile = templateFolder.getFilesByName(`Email - ${templateName}.gdoc`).next();
+    const rootTemplateFolder = DriveApp.getFoldersByName('templates').next();
+    const emailTemplateFolder = rootTemplateFolder.getFoldersByName('emails').next();
+    const templateFile = emailTemplateFolder.getFilesByName(`${templateName}.docx`).next();
+
     const doc = DocumentApp.openById(templateFile.getId());
-    
+
     let subject = doc.getBody().getParagraphs()[0].getText();
     let body = doc.getBody().getText().substring(subject.length).trim();
 
@@ -176,10 +178,10 @@ export function sendEmailFromTemplate_(recipient, templateName, placeholders, op
       subject = subject.replace(key, value);
       body = body.replace(key, value);
     }
-    
+
     // Call the generic sender function
     sendEmail_(recipient, subject, body, options);
-    
+
   } catch (e) {
     console.error(`Failed to send email from template "${templateName}": ${e.message}`);
   }
