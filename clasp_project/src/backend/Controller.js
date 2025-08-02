@@ -431,7 +431,7 @@ export function handleDocumentUpload(caseId, documentName, fileObject) {
 
     const reviewTask = {
         title: `Review ${documentName} for ${targetCase.full_name}`,
-        owner: taskOwner, 
+        owner: taskOwner,
         dueDate: reviewDueDate,
         body: `Please review the submitted document here: ${fileUrl}`
     };
@@ -469,6 +469,23 @@ export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
         if (reviewTask) {
             updateCell_('Tasks', reviewTask.id, 'status', 'Done');
         }
+
+        if (documentName === 'Signed Volunteer Agreement') {
+            const lohnburoEmails = getRoleEmails_('lohnburo@example.com');
+
+            // 1. Prepare the placeholder data from the case object.
+            const placeholders = {
+                '{{FULL_NAME}}': targetCase.full_name,
+                '{{START_DATE}}': new Date(targetCase.intern_starting_date).toLocaleDateString('de-DE'),
+                '{{IBAN}}': targetCase.iban,
+                '{{PRIVATE_EMAIL}}': targetCase.private_email
+            };
+
+            // 2. Loop through the recipients and call the template sender.
+            lohnburoEmails.forEach(email => {
+                sendEmailFromTemplate_(email, 'New Intern Registration', placeholders);
+            });
+        }
     } else { // If rejecting
         documentState.status = 'rejected';
         documentState.fileId = null; // Clear the invalid file ID.
@@ -484,15 +501,12 @@ export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
     const success = updateCell_('OnboardingCases', caseId, 'document_checklist', updatedChecklistJson);
 
     if (success && isApproved) {
-        // After approving, check if all documents are now complete.
-        const updatedCase = getRowById_('OnboardingCases', caseId);
-        const updatedChecklist = JSON.parse(updatedCase.document_checklist || '{}');
-
-        const allApproved = PRE_AGREEMENT_DOCUMENTS.every(doc => updatedChecklist[doc]?.status === 'approved');
+        const allApproved = PRE_AGREEMENT_DOCUMENTS.every(doc => checklist[doc]?.status === 'approved');
 
         if (allApproved) {
-            // If all documents are approved, generate and send the agreement.
-            generateAndSendAgreement_(updatedCase);
+            // We combine the original case data with our updated in-memory checklist.
+            const updatedCaseForAgreement = { ...targetCase, document_checklist: checklist };
+            this.generateAndSendAgreement_(updatedCaseForAgreement);
         }
     }
 
@@ -508,7 +522,7 @@ export function generateAndSendAgreement_(caseDetails) {
         console.log(`Generating agreement for ${caseDetails.full_name}...`);
 
         // 1. Call the API to create the PDF from a template.
-        const agreementPdf = generateAgreementFromTemplate_(caseDetails);
+        const agreementPdf = generateAgreementFromTemplate_(JSON.stringify(caseDetails));
 
         // 2. Prepare the email content.
         const subject = `Your Volunteer Agreement for Equal Rights`;
