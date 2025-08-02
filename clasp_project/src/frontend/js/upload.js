@@ -80,7 +80,7 @@ function renderPage(caseDetails) {
   let hasSubmittableDocs = false;
   for (const docName in checklist) {
     const doc = checklist[docName];
-    if (doc.status === 'missing' || doc.status === 'rejected') {
+    if (doc.status != 'approved') {
       const option = document.createElement('option');
       option.value = docName;
       option.textContent = docName;

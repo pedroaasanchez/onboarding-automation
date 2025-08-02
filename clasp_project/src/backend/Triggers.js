@@ -52,3 +52,7 @@ function updateDocumentStatus(caseId, documentName, isApproved, reason){
 function markTaskAsDone(taskId){
   return exports.markTaskAsDone(taskId);
 }
+
+function forceReauthorization(){
+  return exports.forceReauthorization();
+}

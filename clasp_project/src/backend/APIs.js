@@ -11,9 +11,14 @@ export const ROOT_FOLDER_NAME = 'Onboarding Cases';
  * @param {string} recipient The recipient's email address.
  * @param {string} subject The subject of the email.
  * @param {string} body The body of the email.
+ * @param {Object} options (Optional) Advanced Gmail options, like attachments. Make this "null" if no options should be set
  */
-export function sendEmail_(recipient, subject, body) {
-  GmailApp.sendEmail(recipient, subject, body);
+export function sendEmail_(recipient, subject, body, options) {
+  if (options != null) {
+    GmailApp.sendEmail(recipient, subject, body, options);
+  } else {
+    GmailApp.sendEmail(recipient, subject, body);
+  }
 }
 
 /**
@@ -38,10 +43,10 @@ export function saveFileToDrive_(caseId, fileBlob) {
       // If the case folder doesn't exist, create it.
       caseFolder = rootFolder.createFolder(caseId);
     }
-    
+
     const newFile = caseFolder.createFile(fileBlob);
     return newFile.getId();
-    
+
   } catch (e) {
     console.error(`Failed to save file to Drive: ${e.message}`);
     return null;
@@ -117,4 +122,49 @@ export function assignLogisticsInPodio_(itemId, internName) {
   // TODO: Implement UrlFetchApp call to Podio API.
   console.log(`Assigned logistics item ${itemId} to ${internName} in Podio.`);
   return true;
+}
+
+/**
+ * [PRIVATE] Generates a PDF agreement from a .docx template.
+ * @param {Object} caseDetails The data object for the intern.
+ * @returns {Blob} The generated PDF file as a blob.
+ */
+export function generateAgreementFromTemplate_(caseDetails) {
+  const templateFolder = DriveApp.getFoldersByName('templates').next();
+  const templateFile = templateFolder.getFilesByName('AgreementTemplate.docx').next();
+
+  // Create a temporary copy of the template to edit.
+  const tempFile = templateFile.makeCopy(`Agreement - ${caseDetails.full_name}`, templateFolder);
+  const tempDoc = DocumentApp.openById(tempFile.getId());
+  const body = tempDoc.getBody();
+
+  // Replace all placeholders with data from the case.
+  body.replaceText('{{FULL_NAME}}', caseDetails.full_name);
+  body.replaceText('{{START_DATE}}', new Date(caseDetails.intern_starting_date).toLocaleDateString('de-DE'));
+  body.replaceText('{{OFFICE}}', caseDetails.office);
+  body.replaceText('{{SUPERVISOR}}', caseDetails.supervisor);
+  // ... add more replaceText calls for any other placeholders ...
+
+  tempDoc.saveAndClose();
+
+  // Create the PDF and clean up the temporary file.
+  const pdfBlob = tempFile.getAs('application/pdf');
+  tempFile.setTrashed(true); // Delete the temporary Google Doc
+
+  return pdfBlob;
+}
+
+/**
+ * [HELPER] This function's only purpose is to force the re-authorization
+ * screen when new scopes are added to the project.
+ */
+export function forceReauthorization() {
+  try {
+    // This line attempts to access a Google Doc.
+    // It is expected to fail, but it will trigger the permission prompt.
+    DocumentApp.openById('FAKE_ID_FOR_TESTING');
+  } catch (e) {
+    // This failure is expected and can be ignored.
+    console.log("Authorization test function executed.");
+  }
 }
