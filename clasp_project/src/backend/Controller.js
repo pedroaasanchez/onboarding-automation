@@ -563,7 +563,7 @@ export function generateAndSendAgreement_(caseDetails) {
 export function markTaskAsDone(taskId) {
     const success = this.updateTaskStatus(taskId, 'Done');
     if (success){
-        processTaskCompletionLogic_(taskId);
+        //processTaskCompletionLogic_(taskId);
     }
     return success;
 }
