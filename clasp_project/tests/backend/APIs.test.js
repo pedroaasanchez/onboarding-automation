@@ -16,7 +16,7 @@ import {
   assignDeviceInPodio_,
   getAvailableLogisticsFromPodio_,
   assignLogisticsInPodio_,
-} from '../../src/backend/APIs'; 
+} from '../../src/backend/APIs';
 
 // =================================================================
 // MOCK SETUP FOR GOOGLE APPS SCRIPT
@@ -256,7 +256,7 @@ describe('API Abstraction Layer', () => {
     });
   });
 
-    // =================================================================
+  // =================================================================
   // Test Suite for generateDocFromTemplate_
   // =================================================================
   describe('generateDocFromTemplate_', () => {
@@ -366,7 +366,7 @@ describe('API Abstraction Layer', () => {
       mockSubjectParagraph.getText.mockReturnValue('Your ID is {{id}}');
       mockDocBody.getParagraphs.mockReturnValue([mockSubjectParagraph]);
       mockDocBody.getText.mockReturnValue('Your ID is {{id}}\nYour number is {{id}}.');
-      
+
       const placeholders = { '{{id}}': 12345 };
       sendEmailFromTemplate_('test@example.com', 'idEmail', placeholders);
 
