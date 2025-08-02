@@ -153,18 +153,3 @@ export function generateAgreementFromTemplate_(caseDetails) {
 
   return pdfBlob;
 }
-
-/**
- * [HELPER] This function's only purpose is to force the re-authorization
- * screen when new scopes are added to the project.
- */
-export function forceReauthorization() {
-  try {
-    // This line attempts to access a Google Doc.
-    // It is expected to fail, but it will trigger the permission prompt.
-    DocumentApp.openById('FAKE_ID_FOR_TESTING');
-  } catch (e) {
-    // This failure is expected and can be ignored.
-    console.log("Authorization test function executed.");
-  }
-}
