@@ -217,6 +217,7 @@ export function addTask(caseId, taskData) {
     // 2. Prepare the task object and save it to the database.
     const newTask = {
         id: `T-${Date.now()}`,
+        case_id: caseId,
         title: taskData.title,
         owner: taskData.owner,
         due_date: new Date(taskData.dueDate),
@@ -560,8 +561,11 @@ export function generateAndSendAgreement_(caseDetails) {
  * @returns {boolean} True on success.
  */
 export function markTaskAsDone(taskId) {
-    // This reuses your existing updateTaskStatus logic.
-    return this.updateTaskStatus(taskId, 'Done');
+    const success = this.updateTaskStatus(taskId, 'Done');
+    if (success){
+        processTaskCompletionLogic_(taskId);
+    }
+    return success;
 }
 
 /**
@@ -578,6 +582,12 @@ export function dailyOnboardingCheck() {
                 handlePreArrivalCommunication_.call(this, caseDetails);
                 handleInventoryAndFollowUpTasks_.call(this, caseDetails);
                 handleWelcomeMeetingTask_.call(this, caseDetails);
+                break;
+            case 'Waiting for Arrival':
+                handleTrainingTask_.call(this, caseDetails);
+                break;
+            case 'In Training':
+                handleOnboardingCompletion_.call(this, caseDetails);
                 break;
             // ... (other cases)
         }
@@ -684,46 +694,111 @@ function handleInventoryAndFollowUpTasks_(caseDetails) {
  * @param {Object} caseDetails The case object to process.
  */
 function handleWelcomeMeetingTask_(caseDetails) {
-  // Exit if this action has already been performed or isn't ready
-  if (caseDetails.welcome_meeting_task_created || !caseDetails.arrival_email_sent) {
-    return;
-  }
+    // Exit if this action has already been performed or isn't ready
+    if (caseDetails.welcome_meeting_task_created || !caseDetails.arrival_email_sent) {
+        return;
+    }
 
-  // 1. Define the titles of all tasks that must be completed before this step
-  const prerequisiteTaskTitles = [
-    `Prepare for volunteer arrival: ${caseDetails.full_name}`,
-    `Prepare computer for ${caseDetails.full_name}`,
-    `Prepare phone for ${caseDetails.full_name}`,
-    `Prepare keys for ${caseDetails.full_name}`,
-    `Receive IT items sent for ${caseDetails.full_name}`,
-    `Check if computer for ${caseDetails.full_name} is set up correctly`,
-    `Check if phone for ${caseDetails.full_name} is set up correctly`,
-  ];
-  
-  // 2. Get all tasks for this case
+    // 1. Define the titles of all tasks that must be completed before this step
+    const prerequisiteTaskTitles = [
+        `Prepare for volunteer arrival: ${caseDetails.full_name}`,
+        `Prepare computer for ${caseDetails.full_name}`,
+        `Prepare phone for ${caseDetails.full_name}`,
+        `Prepare keys for ${caseDetails.full_name}`,
+        `Receive IT items sent for ${caseDetails.full_name}`,
+        `Check if computer for ${caseDetails.full_name} is set up correctly`,
+        `Check if phone for ${caseDetails.full_name} is set up correctly`,
+    ];
+
+    // 2. Get all tasks for this case
+    const allTasks = getAllRows_('Tasks');
+    const caseTasks = allTasks.filter(t => caseDetails.checklist.includes(t.id));
+
+    // 3. Find the tasks that match our prerequisite titles
+    const prepTasks = caseTasks.filter(t => prerequisiteTaskTitles.includes(t.title));
+
+    // 4. Check if all prerequisite tasks are marked as "Done"
+    // Note: This assumes that if a prep task was not created (e.g., computer was available),
+    // it won't be in the checklist and thus won't be required.
+    const allPrepTasksDone = prepTasks.every(t => t.status === 'Done');
+
+    if (allPrepTasksDone) {
+        console.log(`All prep tasks for ${caseDetails.full_name} are complete. Creating welcome meeting task...`);
+
+        // 5. Create the "Conduct Welcome Meeting" task
+        this.addTask(caseDetails.id, {
+            title: `Conduct Welcome Meeting for ${caseDetails.full_name}`,
+            owner: caseDetails.supervisor, // The coordinator/supervisor
+            dueDate: new Date(caseDetails.intern_starting_date)
+        });
+
+        // 6. Update the case status to prevent this from running again
+        this.updateCaseField(caseDetails.id, 'welcome_meeting_task_created', true);
+        this.updateCaseField(caseDetails.id, 'status', 'Waiting for Arrival');
+    }
+}
+
+/**
+ * [PRIVATE] Creates the professional training task after the welcome meeting is done.
+ */
+function handleTrainingTask_(caseDetails) {
+  // Exit if the training task has already been created.
+  if (caseDetails.training_task_created) return;
+
   const allTasks = getAllRows_('Tasks');
   const caseTasks = allTasks.filter(t => caseDetails.checklist.includes(t.id));
+  const welcomeMeetingTask = caseTasks.find(t => t.title.includes('Conduct Welcome Meeting'));
 
-  // 3. Find the tasks that match our prerequisite titles
-  const prepTasks = caseTasks.filter(t => prerequisiteTaskTitles.includes(t.title));
+  // Check if the welcome meeting task exists and is marked as "Done".
+  if (welcomeMeetingTask && welcomeMeetingTask.status === 'Done') {
+    console.log(`Welcome meeting for ${caseDetails.full_name} is complete. Creating training task...`);
+    
+    // Calculate the due date 2 weeks from now.
+    const twoWeeksLater = new Date();
+    twoWeeksLater.setDate(new Date().getDate() + 14);
 
-  // 4. Check if all prerequisite tasks are marked as "Done"
-  // Note: This assumes that if a prep task was not created (e.g., computer was available),
-  // it won't be in the checklist and thus won't be required.
-  const allPrepTasksDone = prepTasks.every(t => t.status === 'Done');
-
-  if (allPrepTasksDone) {
-    console.log(`All prep tasks for ${caseDetails.full_name} are complete. Creating welcome meeting task...`);
-
-    // 5. Create the "Conduct Welcome Meeting" task
+    // Create the professional training task.
     this.addTask(caseDetails.id, {
-      title: `Conduct Welcome Meeting for ${caseDetails.full_name}`,
-      owner: caseDetails.supervisor, // The coordinator/supervisor
-      dueDate: new Date(caseDetails.intern_starting_date)
+      title: `Conduct professional training for ${caseDetails.full_name}`,
+      owner: caseDetails.supervisor,
+      dueDate: twoWeeksLater
     });
 
-    // 6. Update the case status to prevent this from running again
-    this.updateCaseField(caseDetails.id, 'welcome_meeting_task_created', true);
-    this.updateCaseField(caseDetails.id, 'status', 'Waiting for Arrival');
+    // Update the case status and flags.
+    updateCell_('OnboardingCases', caseDetails.id, 'status', 'In Training');
+    updateCell_('OnboardingCases', caseDetails.id, 'training_task_created', true);
+  }
+}
+
+/**
+ * [PRIVATE] Marks the onboarding as complete after the training task is done.
+ */
+function handleOnboardingCompletion_(caseDetails) {
+  const allTasks = getAllRows_('Tasks');
+  const trainingTask = allTasks.find(t => 
+    caseDetails.checklist.includes(t.id) && t.title.includes('Conduct professional training')
+  );
+
+  // Check if the training task exists and is marked as "Done".
+  if (trainingTask && trainingTask.status === 'Done') {
+    console.log(`Completing onboarding for ${caseDetails.full_name}...`);
+    
+    // 1. Update the case status to "Completed".
+    updateCell_('OnboardingCases', caseDetails.id, 'status', 'Completed');
+
+    // 2. Send the final notification email to all stakeholders.
+    //TODO replace with actual stakeholder emails from google groups
+    //const stakeholderEmails = [
+    //  ...getRoleEmails_('berlin-admins@example.com'),
+    //  ...getRoleEmails_('it-admins@example.com'),
+    //  OWNER_EMAIL_MAP[caseDetails.supervisor] // Assuming supervisor is in the map
+    //].filter(Boolean); // Remove any null/undefined emails
+
+    const stakeholderEmails = [TEST_EMAIL];
+
+    const subject = `Onboarding Concluded: ${caseDetails.full_name}`;
+    const body = `This is an automated notification to inform you that the onboarding process for ${caseDetails.full_name} has been successfully completed.`;
+    
+    stakeholderEmails.forEach(email => sendEmail_(email, subject, body));
   }
 }
