@@ -432,3 +432,48 @@ export function handleDocumentUpload(caseId, documentName, fileObject) {
 
     return this.addTask(caseId, reviewTask);
 }
+
+/**
+ * [PUBLIC] Approves or rejects a submitted document.
+ * @param {string} caseId The ID of the case.
+ * @param {string} documentName The name of the document to update.
+ * @param {boolean} isApproved True if approving, false if rejecting.
+ * @param {string} reason A brief reason for the decision (e.g., "Approved by Admin" or a rejection explanation).
+ * @returns {boolean} True on success.
+ */
+export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
+  const targetCase = getRowById_('OnboardingCases', caseId);
+  if (!targetCase) throw new Error(`Case with ID "${caseId}" not found.`);
+
+  const checklist = JSON.parse(targetCase.document_checklist || '{}');
+  const documentState = checklist[documentName];
+
+  if (!documentState || documentState.status !== 'submitted_for_review') {
+    throw new Error(`Document "${documentName}" is not in a state that can be updated.`);
+  }
+
+  // --- Conditional Logic ---
+  if (isApproved) {
+    documentState.status = 'approved';
+    
+    // Find and complete the associated review task.
+    const reviewTaskTitle = `Review ${documentName} for ${targetCase.full_name}`;
+    const allTasks = getAllRows_('Tasks');
+    const reviewTask = allTasks.find(t => t.title === reviewTaskTitle);
+    if (reviewTask) {
+      updateCell_('Tasks', reviewTask.id, 'status', 'Done');
+    }
+  } else { // If rejecting
+    documentState.status = 'rejected';
+    documentState.fileId = null; // Clear the invalid file ID.
+    
+    // Notify the intern about the rejection.
+    const subject = `Action Required: Your Document Submission`;
+    const body = `Hi ${targetCase.first_name},\n\nYour submitted document "${documentName}" has been reviewed.\n\nStatus: Rejected\nReason: ${reason}\n\nPlease upload a corrected version.`;
+    sendEmail_(targetCase.private_email, subject, body);
+  }
+
+  // Save the updated checklist back to the sheet.
+  const updatedChecklistJson = JSON.stringify(checklist);
+  return updateCell_('OnboardingCases', caseId, 'document_checklist', updatedChecklistJson);
+}

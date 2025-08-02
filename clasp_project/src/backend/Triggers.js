@@ -44,3 +44,7 @@ function findCaseByTerm(searchTerm){
 function handleDocumentUpload(caseId, documentName, fileObject){
   return exports.handleDocumentUpload(caseId, documentName, fileObject);
 }
+
+function updateDocumentStatus(caseId, documentName, isApproved, reason){
+  return exports.updateDocumentStatus(caseId, documentName, isApproved, reason);
+}

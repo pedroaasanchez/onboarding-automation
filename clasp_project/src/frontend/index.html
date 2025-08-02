@@ -66,6 +66,15 @@
         </div>
     </footer>
   </div>
+    <script type="module">
+    // Vite automatically provides this `import.meta.env.DEV` variable.
+    // It's `true` when running `npm run dev`, and `false` after you build.
+    if (import.meta.env.DEV) {
+      // If we're in development, create a fake `window.google` object
+      // using our mock file.
+      window.google = (await import('/js/google-mock.js')).google;
+    }
+  </script>
   <script type="module" src="/js/index.js"></script>
 </body>
 </html>
