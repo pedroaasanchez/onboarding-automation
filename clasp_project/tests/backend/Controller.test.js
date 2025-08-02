@@ -610,3 +610,87 @@ describe('updateDocumentStatus', () => {
     expect(generateAndSendAgreement_Spy).toHaveBeenCalledWith(expect.objectContaining({ id: 'C-123' }));
   });
 });
+
+// =========================================================================
+// TEST SUITE: dailyOnboardingCheck (Pre-Arrival Logic)
+// =========================================================================
+describe('dailyOnboardingCheck for Pre-Arrival', () => {
+    let addTaskSpy;
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        // Set up global bridges using the private names
+        global.getAllRows_ = Database.getAllRows_;
+        global.updateCell_ = Database.updateCell_;
+        global.sendEmailFromTemplate_ = APIs.sendEmailFromTemplate_;
+        global.findCoordinatorByLocation_ = jest.fn();
+        addTaskSpy = jest.spyOn(Controller, 'addTask').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+        addTaskSpy.mockRestore();
+    });
+
+    // --- GREEN TEST: Within the 2-week window ---
+    it('should send an email and create a task if arrival is within 14 days', () => {
+        // ARRANGE
+        const futureDate = new Date();
+        futureDate.setDate(futureDate.getDate() + 10);
+
+        const mockCase = {
+            id: 'C-123',
+            full_name: 'Jane Doe',
+            private_email: 'jane@example.com',
+            office: 'Athens',
+            status: 'Arrival Prep',
+            intern_starting_date: futureDate.toISOString(),
+            arrival_email_sent: false
+        };
+        const mockCoordinator = { name: 'Nikos' };
+
+        Database.getAllRows_.mockReturnValue([mockCase]);
+        global.findCoordinatorByLocation_.mockReturnValue(mockCoordinator);
+
+        // ACT
+        Controller.dailyOnboardingCheck();
+
+        // ASSERT
+        // 1. Verify email was sent using the private function mock
+        expect(APIs.sendEmailFromTemplate_).toHaveBeenCalledWith(
+            'jane@example.com',
+            'Arrival_Athens',
+            expect.any(Object)
+        );
+        
+        // 2. Verify task was created
+        expect(addTaskSpy).toHaveBeenCalledWith('C-123', {
+            title: 'Prepare for volunteer arrival: Jane Doe',
+            owner: 'Nikos',
+            dueDate: expect.any(Date)
+        });
+
+        // 3. Verify status was updated using the private function mock
+        expect(Database.updateCell_).toHaveBeenCalledWith('OnboardingCases', 'C-123', 'arrival_email_sent', true);
+    });
+
+    // --- RED TEST: Outside the 2-week window ---
+    it('should NOT take action if arrival is more than 14 days away', () => {
+        // ARRANGE
+        const futureDate = new Date();
+        futureDate.setDate(futureDate.getDate() + 20);
+        const mockCase = {
+            id: 'C-123',
+            status: 'Arrival Prep',
+            intern_starting_date: futureDate.toISOString(),
+            arrival_email_sent: false
+        };
+        Database.getAllRows_.mockReturnValue([mockCase]);
+
+        // ACT
+        Controller.dailyOnboardingCheck();
+
+        // ASSERT
+        expect(APIs.sendEmailFromTemplate_).not.toHaveBeenCalled();
+        expect(addTaskSpy).not.toHaveBeenCalled();
+    });
+});
