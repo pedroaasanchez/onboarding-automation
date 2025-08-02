@@ -615,82 +615,234 @@ describe('updateDocumentStatus', () => {
 // TEST SUITE: dailyOnboardingCheck (Pre-Arrival Logic)
 // =========================================================================
 describe('dailyOnboardingCheck for Pre-Arrival', () => {
-    let addTaskSpy;
+  let addTaskSpy;
 
-    beforeEach(() => {
-        jest.clearAllMocks();
-        // Set up global bridges using the private names
-        global.getAllRows_ = Database.getAllRows_;
-        global.updateCell_ = Database.updateCell_;
-        global.sendEmailFromTemplate_ = APIs.sendEmailFromTemplate_;
-        global.findCoordinatorByLocation_ = jest.fn();
-        addTaskSpy = jest.spyOn(Controller, 'addTask').mockImplementation(() => {});
+  beforeEach(() => {
+    jest.clearAllMocks();
+    // Set up global bridges using the private names
+    global.getAllRows_ = Database.getAllRows_;
+    global.updateCell_ = Database.updateCell_;
+    global.sendEmailFromTemplate_ = APIs.sendEmailFromTemplate_;
+    global.findCoordinatorByLocation_ = jest.fn();
+    addTaskSpy = jest.spyOn(Controller, 'addTask').mockImplementation(() => { });
+  });
+
+  afterEach(() => {
+    addTaskSpy.mockRestore();
+  });
+
+  // --- GREEN TEST: Within the 2-week window ---
+  it('should send an email and create a task if arrival is within 14 days', () => {
+    // ARRANGE
+    const futureDate = new Date();
+    futureDate.setDate(futureDate.getDate() + 10);
+
+    const mockCase = {
+      id: 'C-123',
+      full_name: 'Jane Doe',
+      private_email: 'jane@example.com',
+      office: 'Athens',
+      status: 'Arrival Prep',
+      intern_starting_date: futureDate.toISOString(),
+      arrival_email_sent: false,
+      inventory_check_done: true,
+    };
+    const mockCoordinator = { name: 'Nikos' };
+
+    Database.getAllRows_.mockImplementation(sheetName => {
+      if (sheetName === 'OnboardingCases') return [mockCase];
+      if (sheetName === 'Tasks') return []; // Return an empty array for tasks
+      return []; // Default return
     });
 
-    afterEach(() => {
-        addTaskSpy.mockRestore();
+    global.findCoordinatorByLocation_.mockReturnValue(mockCoordinator);
+
+    // ACT
+    Controller.dailyOnboardingCheck();
+
+    // ASSERT
+    // 1. Verify email was sent using the private function mock
+    expect(APIs.sendEmailFromTemplate_).toHaveBeenCalledWith(
+      'jane@example.com',
+      'Arrival_Athens',
+      expect.any(Object)
+    );
+
+    // 2. Verify task was created
+    expect(addTaskSpy).toHaveBeenCalledWith('C-123', {
+      title: 'Prepare for volunteer arrival: Jane Doe',
+      owner: 'Nikos',
+      dueDate: expect.any(Date)
     });
 
-    // --- GREEN TEST: Within the 2-week window ---
-    it('should send an email and create a task if arrival is within 14 days', () => {
-        // ARRANGE
-        const futureDate = new Date();
-        futureDate.setDate(futureDate.getDate() + 10);
+    // 3. Verify status was updated using the private function mock
+    expect(Database.updateCell_).toHaveBeenCalledWith('OnboardingCases', 'C-123', 'arrival_email_sent', true);
+  });
 
-        const mockCase = {
-            id: 'C-123',
-            full_name: 'Jane Doe',
-            private_email: 'jane@example.com',
-            office: 'Athens',
-            status: 'Arrival Prep',
-            intern_starting_date: futureDate.toISOString(),
-            arrival_email_sent: false
-        };
-        const mockCoordinator = { name: 'Nikos' };
+  // --- RED TEST: Outside the 2-week window ---
+  it('should NOT take action if arrival is more than 14 days away', () => {
+    // ARRANGE
+    const futureDate = new Date();
+    futureDate.setDate(futureDate.getDate() + 20);
+    const mockCase = {
+      id: 'C-123',
+      status: 'Arrival Prep',
+      intern_starting_date: futureDate.toISOString(),
+      arrival_email_sent: false,
+      inventory_check_done: true,
+    };
 
-        Database.getAllRows_.mockReturnValue([mockCase]);
-        global.findCoordinatorByLocation_.mockReturnValue(mockCoordinator);
-
-        // ACT
-        Controller.dailyOnboardingCheck();
-
-        // ASSERT
-        // 1. Verify email was sent using the private function mock
-        expect(APIs.sendEmailFromTemplate_).toHaveBeenCalledWith(
-            'jane@example.com',
-            'Arrival_Athens',
-            expect.any(Object)
-        );
-        
-        // 2. Verify task was created
-        expect(addTaskSpy).toHaveBeenCalledWith('C-123', {
-            title: 'Prepare for volunteer arrival: Jane Doe',
-            owner: 'Nikos',
-            dueDate: expect.any(Date)
-        });
-
-        // 3. Verify status was updated using the private function mock
-        expect(Database.updateCell_).toHaveBeenCalledWith('OnboardingCases', 'C-123', 'arrival_email_sent', true);
+    Database.getAllRows_.mockImplementation(sheetName => {
+      if (sheetName === 'OnboardingCases') return [mockCase];
+      if (sheetName === 'Tasks') return []; // Return an empty array for tasks
+      return []; // Default return
     });
 
-    // --- RED TEST: Outside the 2-week window ---
-    it('should NOT take action if arrival is more than 14 days away', () => {
-        // ARRANGE
-        const futureDate = new Date();
-        futureDate.setDate(futureDate.getDate() + 20);
-        const mockCase = {
-            id: 'C-123',
-            status: 'Arrival Prep',
-            intern_starting_date: futureDate.toISOString(),
-            arrival_email_sent: false
-        };
-        Database.getAllRows_.mockReturnValue([mockCase]);
+    // ACT
+    Controller.dailyOnboardingCheck();
 
-        // ACT
-        Controller.dailyOnboardingCheck();
+    // ASSERT
+    expect(APIs.sendEmailFromTemplate_).not.toHaveBeenCalled();
+    expect(addTaskSpy).not.toHaveBeenCalled();
+  });
+});
 
-        // ASSERT
-        expect(APIs.sendEmailFromTemplate_).not.toHaveBeenCalled();
-        expect(addTaskSpy).not.toHaveBeenCalled();
-    });
+// =========================================================================
+// TEST SUITE: handleInventoryAndFollowUpTasks
+// =========================================================================
+describe('handleInventoryAndFollowUpTasks_', () => {
+  let addTaskSpy;
+
+  const MOCK_CASE_BASE = {
+    id: 'C-123',
+    full_name: 'Jane Doe',
+    location: 'Athens',
+    intern_starting_date: '2025-12-01',
+    checklist: [],
+    arrival_email_sent: true,
+    inventory_check_done: false,
+    setup_tasks_created: false,
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    addTaskSpy = jest.spyOn(Controller, 'addTask').mockImplementation(() => { });
+    global.getRowById_ = Database.getRowById_;
+    global.getAllRows_ = Database.getAllRows_;
+    global.updateCell_ = Database.updateCell_;
+    global.getAvailableDeviceFromPodio_ = APIs.getAvailableDeviceFromPodio_;
+    global.getAvailableLogisticsFromPodio_ = APIs.getAvailableLogisticsFromPodio_;
+    global.findCoordinatorByLocation_ = jest.fn(() => ({ name: 'Nikos' }));
+  });
+
+  afterEach(() => {
+    addTaskSpy.mockRestore();
+  });
+
+  // --- GREEN TEST: "Check Setup" Task Creation ---
+  it('should create the two "check setup" tasks when it runs for the first time', () => {
+    // ARRANGE
+    const mockCase = { ...MOCK_CASE_BASE, inventory_check_done: true };
+
+    // ACT
+    Controller.handleInventoryAndFollowUpTasks_(mockCase);
+
+    // ASSERT
+    expect(addTaskSpy).toHaveBeenCalledTimes(2);
+    // FIX: The assertion now correctly includes the 'OnboardingCases' sheet name.
+    expect(Database.updateCell_).toHaveBeenCalledWith('OnboardingCases', 'C-123', 'setup_tasks_created', true);
+  });
+
+  // --- GREEN TEST: Initial Inventory Check ---
+  it('should create tasks for all missing items when the inventory check runs for the first time', () => {
+    // ARRANGE
+    const mockCase = { ...MOCK_CASE_BASE };
+    mockCase.setup_tasks_created = true;
+    APIs.getAvailableDeviceFromPodio_.mockReturnValue(null); // No IT devices
+    APIs.getAvailableLogisticsFromPodio_.mockReturnValue(null); // No keys
+
+    // ACT
+    Controller.handleInventoryAndFollowUpTasks_(mockCase);
+
+    // ASSERT
+    // 1. Verify tasks were created for all 3 missing items
+    expect(addTaskSpy).toHaveBeenCalledTimes(3);
+    expect(addTaskSpy).toHaveBeenCalledWith('C-123', expect.objectContaining({ owner: 'IT Admin', title: expect.stringContaining('computer') }));
+    expect(addTaskSpy).toHaveBeenCalledWith('C-123', expect.objectContaining({ owner: 'IT Admin', title: expect.stringContaining('phone') }));
+    expect(addTaskSpy).toHaveBeenCalledWith('C-123', expect.objectContaining({ owner: 'Nikos', title: expect.stringContaining('keys') }));
+
+    // 2. Verify the status was updated to prevent this from running again
+    expect(Database.updateCell_).toHaveBeenCalledWith('OnboardingCases', 'C-123', 'inventory_check_done', true);
+  });
+
+  // --- GREEN TEST: "Receive Items" Follow-up Task ---
+  it('should create a "Receive IT items" task when an IT prep task is marked as Done', () => {
+    // ARRANGE
+    const mockCase = { ...MOCK_CASE_BASE, inventory_check_done: true, setup_tasks_created: true, checklist: ['T-IT-PREP'] };
+    const mockTasks = [
+      { id: 'T-IT-PREP', title: 'Prepare computer for Jane Doe', owner: 'IT Admin', status: 'Done' }
+    ];
+    Database.getAllRows_.mockReturnValue(mockTasks);
+
+    // ACT
+    Controller.handleInventoryAndFollowUpTasks_(mockCase);
+
+    // ASSERT
+    expect(addTaskSpy).toHaveBeenCalledTimes(1);
+    expect(addTaskSpy).toHaveBeenCalledWith('C-123', expect.objectContaining({
+      title: 'Receive IT items sent for Jane Doe',
+      owner: 'Nikos'
+    }));
+  });
+
+  // --- EDGE CASE: Inventory Check Already Done ---
+  it('should NOT create inventory tasks if the check has already been performed', () => {
+    // ARRANGE
+    const mockCase = { ...MOCK_CASE_BASE, inventory_check_done: true };
+    APIs.getAvailableDeviceFromPodio_.mockReturnValue(null); // Items are still missing
+
+    // ACT
+    Controller.handleInventoryAndFollowUpTasks_(mockCase);
+
+    // ASSERT
+    // The initial inventory check should be skipped, so no tasks are created for missing items.
+    // It will proceed to create the "check setup" tasks.
+    expect(addTaskSpy).toHaveBeenCalledTimes(2);
+    expect(addTaskSpy).not.toHaveBeenCalledWith('C-123', expect.objectContaining({ owner: 'IT Admin' }));
+  });
+
+  // --- RED TEST: Coordinator Not Found ---
+  it('should NOT create a task for keys if the location coordinator is not found', () => {
+    // ARRANGE
+    const mockCase = { ...MOCK_CASE_BASE };
+    APIs.getAvailableLogisticsFromPodio_.mockReturnValue(null); // Keys are missing
+    global.findCoordinatorByLocation_.mockReturnValue(null); // Coordinator not found
+
+    // ACT
+    Controller.handleInventoryAndFollowUpTasks_(mockCase);
+
+    // ASSERT
+    // Should only create the 2 IT tasks
+    expect(addTaskSpy).toHaveBeenCalledTimes(2);
+    expect(addTaskSpy).not.toHaveBeenCalledWith('C-123', expect.objectContaining({ owner: 'Nikos' }));
+  });
+
+  // --- EDGE CASE: "Receive Items" Task Already Exists ---
+  it('should NOT create a duplicate "Receive IT items" task', () => {
+    // ARRANGE
+    const receiveTaskTitle = `Receive IT items sent for Jane Doe`;
+    const mockCase = { ...MOCK_CASE_BASE, inventory_check_done: true, setup_tasks_created: true, checklist: ['T-IT-PREP', 'T-RECEIVE'] };
+    const mockTasks = [
+      { id: 'T-IT-PREP', title: 'Prepare computer for Jane Doe', owner: 'IT Admin', status: 'Done' },
+      { id: 'T-RECEIVE', title: receiveTaskTitle, owner: 'Nikos', status: 'Pending' }
+    ];
+    Database.getAllRows_.mockReturnValue(mockTasks);
+
+    // ACT
+    Controller.handleInventoryAndFollowUpTasks_(mockCase);
+
+    // ASSERT
+    // Since the task already exists, no new tasks should be created.
+    expect(addTaskSpy).not.toHaveBeenCalled();
+  });
 });

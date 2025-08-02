@@ -10,6 +10,8 @@ const PRE_AGREEMENT_DOCUMENTS = ["Bank Details", "Learning Agreement"];
 // Documents that are handled after the initial set is complete.
 const POST_AGREEMENT_DOCUMENTS = ["Signed Volunteer Agreement"];
 
+const TEST_EMAIL = "admin@example.com";
+
 /**
  * [PUBLIC] Gets a simple list of all onboarding cases.
  * @returns {Array<Object>} A cleaned array of onboarding case objects.
@@ -228,7 +230,7 @@ export function addTask(caseId, taskData) {
     // 3. Trigger API calls for notification.
     //TODO replace with role based email:
     // const ownerEmail = getRoleEmails_(taskData.owner)[0] || OWNER_EMAIL_MAP[taskData.owner];
-    const ownerEmail = 'admin@example.com'
+    const ownerEmail = TEST_EMAIL;
     if (ownerEmail) {
         createCalendarEvent_(ownerEmail, newTask.title, newTask.due_date);
 
@@ -471,7 +473,9 @@ export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
         }
 
         if (documentName === 'Signed Volunteer Agreement') {
-            const lohnburoEmails = getRoleEmails_('lohnburo@example.com');
+            const lohnburoEmails = [TEST_EMAIL];
+            //TODO replace with actual group:
+            //const lohnburoEmails = getRoleEmails_('lohnburo@example.com');
 
             // 1. Prepare the placeholder data from the case object.
             const placeholders = {
@@ -562,18 +566,19 @@ export function markTaskAsDone(taskId) {
  * [PUBLIC] Main function to be run on a daily time-based trigger.
  */
 export function dailyOnboardingCheck() {
-  const activeCases = getAllRows_('OnboardingCases').filter(c => c.status !== 'Completed');
+    const activeCases = getAllRows_('OnboardingCases').filter(c => c.status !== 'Completed');
 
-  for (const caseDetails of activeCases) {
-    switch (caseDetails.status) {
-      // ... (other cases)
-      case 'Arrival Prep':
-        // NEW: Call the handler for pre-arrival tasks
-        handlePreArrivalCommunication_.call(this, caseDetails);
-        break;
-      // ... (other cases)
+    for (const caseDetails of activeCases) {
+        switch (caseDetails.status) {
+            // ... (other cases)
+            case 'Arrival Prep':
+                // NEW: Call the handler for pre-arrival tasks
+                handlePreArrivalCommunication_.call(this, caseDetails);
+                handleInventoryAndFollowUpTasks_.call(this, caseDetails);
+                break;
+            // ... (other cases)
+        }
     }
-  }
 }
 
 
@@ -582,37 +587,96 @@ export function dailyOnboardingCheck() {
  * @param {Object} caseDetails The case object to process.
  */
 function handlePreArrivalCommunication_(caseDetails) {
-  // Exit if this action has already been performed
-  if (caseDetails.arrival_email_sent) return;
+    // Exit if this action has already been performed
+    if (caseDetails.arrival_email_sent) return;
 
-  const today = new Date();
-  const arrivalDate = new Date(caseDetails.intern_starting_date);
-  const twoWeeksAway = new Date();
-  twoWeeksAway.setDate(today.getDate() + 14);
+    const today = new Date();
+    const arrivalDate = new Date(caseDetails.intern_starting_date);
+    const twoWeeksAway = new Date();
+    twoWeeksAway.setDate(today.getDate() + 14);
 
-  // Check if the arrival date is within the next 14 days
-  if (arrivalDate <= twoWeeksAway) {
-    console.log(`Triggering pre-arrival tasks for ${caseDetails.full_name}...`);
-    
-    // 1. Send the templated email to the intern
-    const templateName = `Arrival_${caseDetails.office}`; // e.g., "Arrival_Athens"
-    const placeholders = {
-        '{{FULL_NAME}}': caseDetails.full_name,
-        '{{START_DATE}}': arrivalDate.toLocaleDateString('de-DE')
-    };
-    sendEmailFromTemplate_(caseDetails.private_email, templateName, placeholders);
+    // Check if the arrival date is within the next 14 days
+    if (arrivalDate <= twoWeeksAway) {
+        console.log(`Triggering pre-arrival tasks for ${caseDetails.full_name}...`);
 
-    // 2. Create a task for the office coordinator
-    const coordinator = findCoordinatorByLocation_(caseDetails.location);
-    if (coordinator) {
-        this.addTask(caseDetails.id, {
-            title: `Prepare for volunteer arrival: ${caseDetails.full_name}`,
-            owner: coordinator.name,
-            dueDate: arrivalDate
-        });
+        // 1. Send the templated email to the intern
+        const templateName = `Arrival_${caseDetails.office}`; // e.g., "Arrival_Athens"
+        const placeholders = {
+            '{{FULL_NAME}}': caseDetails.full_name,
+            '{{START_DATE}}': arrivalDate.toLocaleDateString('de-DE')
+        };
+        sendEmailFromTemplate_(caseDetails.private_email, templateName, placeholders);
+
+        // 2. Create a task for the office coordinator
+        const coordinator = findCoordinatorByLocation_(caseDetails.location);
+        if (coordinator) {
+            this.addTask(caseDetails.id, {
+                title: `Prepare for volunteer arrival: ${caseDetails.full_name}`,
+                owner: coordinator.name,
+                dueDate: arrivalDate
+            });
+        }
+
+        // 3. Update the case status to prevent this from running again
+        updateCell_('OnboardingCases', caseDetails.id, 'arrival_email_sent', true);
+    }
+}
+
+/**
+ * [PRIVATE] Handles inventory checks and creates initial and follow-up tasks.
+ * This function contains the logic for steps 3.2 through 3.7.
+ * @param {Object} caseDetails The case object to process.
+ */
+export function handleInventoryAndFollowUpTasks_(caseDetails) {
+    const { id: caseId, full_name: internName, location, intern_starting_date: arrivalDate, checklist: taskIds } = caseDetails;
+    const coordinator = findCoordinatorByLocation_(location);
+
+    const allTasks = getAllRows_('Tasks');
+    const caseTasks = allTasks.filter(t => taskIds.includes(t.id));
+
+    // --- Steps 3.2 - 3.5: Initial Inventory Check (Runs Once) ---
+    if (!caseDetails.inventory_check_done) {
+        console.log(`Running initial inventory check for ${internName}...`);
+
+        const computer = getAvailableDeviceFromPodio_('Computer', location);
+        const phone = getAvailableDeviceFromPodio_('Phone', location);
+        const keys = getAvailableLogisticsFromPodio_('Keys', location);
+
+        if (!computer) {
+            this.addTask(caseId, { title: `Prepare computer for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
+        }
+        if (!phone) {
+            this.addTask(caseId, { title: `Prepare phone for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
+        }
+        if (!keys && coordinator) {
+            this.addTask(caseId, { title: `Prepare keys for ${internName}`, owner: coordinator.name, dueDate: arrivalDate });
+        }
+
+        updateCell_('OnboardingCases', caseId, 'inventory_check_done', true);
     }
 
-    // 3. Update the case status to prevent this from running again
-    updateCell_('OnboardingCases', caseDetails.id, 'arrival_email_sent', true);
-  }
+    // --- Step 3.7: Create "Check Setup" Tasks (Runs Once) ---
+    if (!caseDetails.setup_tasks_created && coordinator) {
+        console.log(`Creating IT setup check tasks for ${internName}...`);
+
+        this.addTask(caseId, { title: `Check if computer for ${internName} is set up correctly`, owner: coordinator.name, dueDate: arrivalDate });
+        this.addTask(caseId, { title: `Check if phone for ${internName} is set up correctly`, owner: coordinator.name, dueDate: arrivalDate });
+
+        updateCell_('OnboardingCases', caseId, 'setup_tasks_created', true);
+    }
+
+    // --- Step 3.6: Create Follow-up "Receive Items" Task (Runs Continuously) ---
+
+    const itPrepTasks = caseTasks.filter(t => t.owner === 'IT Admin');
+
+    itPrepTasks.forEach(itTask => {
+        const receiveTaskTitle = `Receive IT items sent for ${internName}`;
+        const receiveTaskExists = caseTasks.some(t => t.title === receiveTaskTitle);
+
+        // If the IT prep task is done and the "receive" task hasn't been created yet, create it.
+        if (itTask.status === 'Done' && !receiveTaskExists && coordinator) {
+            console.log(`Creating "Receive IT" task for ${internName}...`);
+            this.addTask(caseId, { title: receiveTaskTitle, owner: coordinator.name, dueDate: arrivalDate });
+        }
+    });
 }
