@@ -577,6 +577,7 @@ export function dailyOnboardingCheck() {
                 // NEW: Call the handler for pre-arrival tasks
                 handlePreArrivalCommunication_.call(this, caseDetails);
                 handleInventoryAndFollowUpTasks_.call(this, caseDetails);
+                handleWelcomeMeetingTask_.call(this, caseDetails);
                 break;
             // ... (other cases)
         }
@@ -676,4 +677,53 @@ function handleInventoryAndFollowUpTasks_(caseDetails) {
             this.addTask(caseId, { title: receiveTaskTitle, owner: supervisor, dueDate: arrivalDate });
         }
     });
+}
+
+/**
+ * [PRIVATE] Creates the "Conduct Welcome Meeting" task once all prep is done.
+ * @param {Object} caseDetails The case object to process.
+ */
+function handleWelcomeMeetingTask_(caseDetails) {
+  // Exit if this action has already been performed or isn't ready
+  if (caseDetails.welcome_meeting_task_created || !caseDetails.arrival_email_sent) {
+    return;
+  }
+
+  // 1. Define the titles of all tasks that must be completed before this step
+  const prerequisiteTaskTitles = [
+    `Prepare for volunteer arrival: ${caseDetails.full_name}`,
+    `Prepare computer for ${caseDetails.full_name}`,
+    `Prepare phone for ${caseDetails.full_name}`,
+    `Prepare keys for ${caseDetails.full_name}`,
+    `Receive IT items sent for ${caseDetails.full_name}`,
+    `Check if computer for ${caseDetails.full_name} is set up correctly`,
+    `Check if phone for ${caseDetails.full_name} is set up correctly`,
+  ];
+  
+  // 2. Get all tasks for this case
+  const allTasks = getAllRows_('Tasks');
+  const caseTasks = allTasks.filter(t => caseDetails.checklist.includes(t.id));
+
+  // 3. Find the tasks that match our prerequisite titles
+  const prepTasks = caseTasks.filter(t => prerequisiteTaskTitles.includes(t.title));
+
+  // 4. Check if all prerequisite tasks are marked as "Done"
+  // Note: This assumes that if a prep task was not created (e.g., computer was available),
+  // it won't be in the checklist and thus won't be required.
+  const allPrepTasksDone = prepTasks.every(t => t.status === 'Done');
+
+  if (allPrepTasksDone) {
+    console.log(`All prep tasks for ${caseDetails.full_name} are complete. Creating welcome meeting task...`);
+
+    // 5. Create the "Conduct Welcome Meeting" task
+    this.addTask(caseDetails.id, {
+      title: `Conduct Welcome Meeting for ${caseDetails.full_name}`,
+      owner: caseDetails.supervisor, // The coordinator/supervisor
+      dueDate: new Date(caseDetails.intern_starting_date)
+    });
+
+    // 6. Update the case status to prevent this from running again
+    this.updateCaseField(caseDetails.id, 'welcome_meeting_task_created', true);
+    this.updateCaseField(caseDetails.id, 'status', 'Waiting for Arrival');
+  }
 }
