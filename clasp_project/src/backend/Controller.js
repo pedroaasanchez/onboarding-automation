@@ -557,3 +557,62 @@ export function markTaskAsDone(taskId) {
     // This reuses your existing updateTaskStatus logic.
     return this.updateTaskStatus(taskId, 'Done');
 }
+
+/**
+ * [PUBLIC] Main function to be run on a daily time-based trigger.
+ */
+export function dailyOnboardingCheck() {
+  const activeCases = getAllRows_('OnboardingCases').filter(c => c.status !== 'Completed');
+
+  for (const caseDetails of activeCases) {
+    switch (caseDetails.status) {
+      // ... (other cases)
+      case 'Arrival Prep':
+        // NEW: Call the handler for pre-arrival tasks
+        handlePreArrivalCommunication_.call(this, caseDetails);
+        break;
+      // ... (other cases)
+    }
+  }
+}
+
+
+/**
+ * [PRIVATE] Sends arrival email and creates prep task 2 weeks before start date.
+ * @param {Object} caseDetails The case object to process.
+ */
+function handlePreArrivalCommunication_(caseDetails) {
+  // Exit if this action has already been performed
+  if (caseDetails.arrival_email_sent) return;
+
+  const today = new Date();
+  const arrivalDate = new Date(caseDetails.intern_starting_date);
+  const twoWeeksAway = new Date();
+  twoWeeksAway.setDate(today.getDate() + 14);
+
+  // Check if the arrival date is within the next 14 days
+  if (arrivalDate <= twoWeeksAway) {
+    console.log(`Triggering pre-arrival tasks for ${caseDetails.full_name}...`);
+    
+    // 1. Send the templated email to the intern
+    const templateName = `Arrival_${caseDetails.office}`; // e.g., "Arrival_Athens"
+    const placeholders = {
+        '{{FULL_NAME}}': caseDetails.full_name,
+        '{{START_DATE}}': arrivalDate.toLocaleDateString('de-DE')
+    };
+    sendEmailFromTemplate_(caseDetails.private_email, templateName, placeholders);
+
+    // 2. Create a task for the office coordinator
+    const coordinator = findCoordinatorByLocation_(caseDetails.location);
+    if (coordinator) {
+        this.addTask(caseDetails.id, {
+            title: `Prepare for volunteer arrival: ${caseDetails.full_name}`,
+            owner: coordinator.name,
+            dueDate: arrivalDate
+        });
+    }
+
+    // 3. Update the case status to prevent this from running again
+    updateCell_('OnboardingCases', caseDetails.id, 'arrival_email_sent', true);
+  }
+}
