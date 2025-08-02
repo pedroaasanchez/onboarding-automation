@@ -24,8 +24,6 @@ export function getAllRows_(sheetName) {
     return obj;
   });
 
-  console.log(`Attempting to retrieve all rows from ${sheetName}: ${JSON.stringify(data)}`);
-
   return data;
 }
 
@@ -77,8 +75,6 @@ export function appendRow_(sheetName, dataObject) {
   if (!sheet) throw new Error(`Sheet "${sheetName}" not found.`);
   const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
   const newRow = headers.map(header => dataObject[header] || '');
-  
-  console.log(`Attempting to append this row to ${sheetName}: ${JSON.stringify(newRow)}`);
 
   sheet.appendRow(newRow);
 }

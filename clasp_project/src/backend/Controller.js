@@ -487,8 +487,10 @@ export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
 
             // 2. Loop through the recipients and call the template sender.
             lohnburoEmails.forEach(email => {
-                sendEmailFromTemplate_(email, 'New Intern Registration', placeholders);
+                sendEmailFromTemplate_(email, 'New_Intern_Registration', placeholders, null);
             });
+
+            this.updateCaseField(targetCase.id, 'status', 'Arrival Prep');
         }
     } else { // If rejecting
         documentState.status = 'rejected';
@@ -504,7 +506,7 @@ export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
     const updatedChecklistJson = JSON.stringify(checklist);
     const success = updateCell_('OnboardingCases', caseId, 'document_checklist', updatedChecklistJson);
 
-    if (success && isApproved) {
+    if (success && isApproved && documentName != 'Signed Volunteer Agreement') {
         const allApproved = PRE_AGREEMENT_DOCUMENTS.every(doc => checklist[doc]?.status === 'approved');
 
         if (allApproved) {
@@ -526,7 +528,7 @@ export function generateAndSendAgreement_(caseDetails) {
         console.log(`Generating agreement for ${caseDetails.full_name}...`);
 
         // 1. Call the API to create the PDF from a template.
-        const agreementPdf = generateAgreementFromTemplate_(JSON.stringify(caseDetails));
+        const agreementPdf = generateAgreementFromTemplate_(caseDetails);
 
         // 2. Prepare the email content.
         const subject = `Your Volunteer Agreement for Equal Rights`;
@@ -538,7 +540,7 @@ export function generateAndSendAgreement_(caseDetails) {
         console.log(`Agreement sent successfully to ${caseDetails.full_name}.`);
 
         //After sending, update the checklist to require the signed version.
-        const checklist = JSON.parse(caseDetails.document_checklist || '{}');
+        const checklist = caseDetails.document_checklist || '{}';
         checklist[POST_AGREEMENT_DOCUMENTS[0]] = { status: 'pending_signature', fileId: null };
         const updatedChecklistJson = JSON.stringify(checklist);
 
@@ -586,7 +588,7 @@ export function dailyOnboardingCheck() {
  * [PRIVATE] Sends arrival email and creates prep task 2 weeks before start date.
  * @param {Object} caseDetails The case object to process.
  */
-function handlePreArrivalCommunication_(caseDetails) {
+export function handlePreArrivalCommunication_(caseDetails) {
     // Exit if this action has already been performed
     if (caseDetails.arrival_email_sent) return;
 
@@ -600,19 +602,18 @@ function handlePreArrivalCommunication_(caseDetails) {
         console.log(`Triggering pre-arrival tasks for ${caseDetails.full_name}...`);
 
         // 1. Send the templated email to the intern
-        const templateName = `Arrival_${caseDetails.office}`; // e.g., "Arrival_Athens"
+        const templateName = `Arrival_${caseDetails.office}`;
         const placeholders = {
             '{{FULL_NAME}}': caseDetails.full_name,
             '{{START_DATE}}': arrivalDate.toLocaleDateString('de-DE')
         };
-        sendEmailFromTemplate_(caseDetails.private_email, templateName, placeholders);
+        sendEmailFromTemplate_(caseDetails.private_email, templateName, placeholders, null);
 
-        // 2. Create a task for the office coordinator
-        const coordinator = findCoordinatorByLocation_(caseDetails.location);
-        if (coordinator) {
+        // 2. Create a task for the supervisor (acting as coordinator)
+        if (caseDetails.supervisor) { // Check if a supervisor is assigned
             this.addTask(caseDetails.id, {
                 title: `Prepare for volunteer arrival: ${caseDetails.full_name}`,
-                owner: coordinator.name,
+                owner: caseDetails.supervisor, // Use the supervisor's name
                 dueDate: arrivalDate
             });
         }
@@ -624,17 +625,15 @@ function handlePreArrivalCommunication_(caseDetails) {
 
 /**
  * [PRIVATE] Handles inventory checks and creates initial and follow-up tasks.
- * This function contains the logic for steps 3.2 through 3.7.
  * @param {Object} caseDetails The case object to process.
  */
-export function handleInventoryAndFollowUpTasks_(caseDetails) {
-    const { id: caseId, full_name: internName, location, intern_starting_date: arrivalDate, checklist: taskIds } = caseDetails;
-    const coordinator = findCoordinatorByLocation_(location);
+function handleInventoryAndFollowUpTasks_(caseDetails) {
+    const { id: caseId, full_name: internName, office: location, intern_starting_date: arrivalDate, checklist: taskIds, supervisor: supervisor } = caseDetails;
 
     const allTasks = getAllRows_('Tasks');
     const caseTasks = allTasks.filter(t => taskIds.includes(t.id));
 
-    // --- Steps 3.2 - 3.5: Initial Inventory Check (Runs Once) ---
+    // --- Initial Inventory Check (Runs Once) ---
     if (!caseDetails.inventory_check_done) {
         console.log(`Running initial inventory check for ${internName}...`);
 
@@ -648,35 +647,33 @@ export function handleInventoryAndFollowUpTasks_(caseDetails) {
         if (!phone) {
             this.addTask(caseId, { title: `Prepare phone for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
         }
-        if (!keys && coordinator) {
-            this.addTask(caseId, { title: `Prepare keys for ${internName}`, owner: coordinator.name, dueDate: arrivalDate });
+        if (!keys && supervisor) {
+            this.addTask(caseId, { title: `Prepare keys for ${internName}`, owner: supervisor, dueDate: arrivalDate });
         }
 
         updateCell_('OnboardingCases', caseId, 'inventory_check_done', true);
     }
 
-    // --- Step 3.7: Create "Check Setup" Tasks (Runs Once) ---
-    if (!caseDetails.setup_tasks_created && coordinator) {
+    // --- Create "Check Setup" Tasks (Runs Once) ---
+    if (!caseDetails.setup_tasks_created && supervisor) {
         console.log(`Creating IT setup check tasks for ${internName}...`);
 
-        this.addTask(caseId, { title: `Check if computer for ${internName} is set up correctly`, owner: coordinator.name, dueDate: arrivalDate });
-        this.addTask(caseId, { title: `Check if phone for ${internName} is set up correctly`, owner: coordinator.name, dueDate: arrivalDate });
+        this.addTask(caseId, { title: `Check if computer for ${internName} is set up correctly`, owner: supervisor, dueDate: arrivalDate });
+        this.addTask(caseId, { title: `Check if phone for ${internName} is set up correctly`, owner: supervisor, dueDate: arrivalDate });
 
         updateCell_('OnboardingCases', caseId, 'setup_tasks_created', true);
     }
 
-    // --- Step 3.6: Create Follow-up "Receive Items" Task (Runs Continuously) ---
-
+    // --- Create Follow-up "Receive Items" Task (Runs Continuously) ---
     const itPrepTasks = caseTasks.filter(t => t.owner === 'IT Admin');
 
     itPrepTasks.forEach(itTask => {
         const receiveTaskTitle = `Receive IT items sent for ${internName}`;
         const receiveTaskExists = caseTasks.some(t => t.title === receiveTaskTitle);
 
-        // If the IT prep task is done and the "receive" task hasn't been created yet, create it.
-        if (itTask.status === 'Done' && !receiveTaskExists && coordinator) {
+        if (itTask.status === 'Done' && !receiveTaskExists && supervisor) {
             console.log(`Creating "Receive IT" task for ${internName}...`);
-            this.addTask(caseId, { title: receiveTaskTitle, owner: coordinator.name, dueDate: arrivalDate });
+            this.addTask(caseId, { title: receiveTaskTitle, owner: supervisor, dueDate: arrivalDate });
         }
     });
 }
