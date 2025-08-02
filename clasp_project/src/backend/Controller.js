@@ -4,10 +4,11 @@
  * for the frontend (WebApp.gs) or triggers (Code.gs).
  */
 
-import { appendRow_ } from "./Database";
+// Documents the intern must upload BEFORE the agreement is generated.
+const PRE_AGREEMENT_DOCUMENTS = ["Bank Details", "Learning Agreement"];
 
-
-export const REQUIRED_DOCUMENTS = ["Bank Details", "Learning Agreement", "Intern Agreement"];
+// Documents that are handled after the initial set is complete.
+const POST_AGREEMENT_DOCUMENTS = ["Signed Volunteer Agreement"];
 
 /**
  * [PUBLIC] Gets a simple list of all onboarding cases.
@@ -135,9 +136,9 @@ export function addCase(caseData) {
     }
 
     const documentChecklist = {};
-    REQUIRED_DOCUMENTS.forEach(docName => {
-        documentChecklist[docName] = { status: "missing", fileId: null };
-    });
+  PRE_AGREEMENT_DOCUMENTS.forEach(docName => {
+    documentChecklist[docName] = { status: "missing", fileId: null };
+  });
 
     const newCase = {
         id: `C-${Date.now()}`,
@@ -233,7 +234,7 @@ export function addTask(caseId, taskData) {
 
         const subject = `New Task Assigned: ${newTask.title}`;
         const body = `Hello,\n\nA new task has been assigned to you:\n\nTask: ${newTask.title}\nDue Date: ${newTask.due_date.toLocaleDateString('de-DE')}\n\n${taskData.body || ''}`;
-        sendEmail_(ownerEmail, subject, body);
+        sendEmail_(ownerEmail, subject, body, null);
     }
 
     return newTask;
@@ -250,7 +251,7 @@ export function processNewOnboardingCase(caseData) {
     const subject = `Welcome Aboard, ${newCase.first_name}!`;
     const body = `Hi ${newCase.first_name},\n\nWelcome to the team! We're excited for you to start on ${newCase.intern_starting_date}.`;
 
-    sendEmail_(newCase.private_email, subject, body);
+    sendEmail_(newCase.private_email, subject, body, null);
 
     return newCase;
 }
@@ -470,12 +471,62 @@ export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
     // Notify the intern about the rejection.
     const subject = `Action Required: Your Document Submission`;
     const body = `Hi ${targetCase.first_name},\n\nYour submitted document "${documentName}" has been reviewed.\n\nStatus: Rejected\nReason: ${reason}\n\nPlease upload a corrected version.`;
-    sendEmail_(targetCase.private_email, subject, body);
+    sendEmail_(targetCase.private_email, subject, body, null);
   }
 
   // Save the updated checklist back to the sheet.
   const updatedChecklistJson = JSON.stringify(checklist);
-  return updateCell_('OnboardingCases', caseId, 'document_checklist', updatedChecklistJson);
+  const success = updateCell_('OnboardingCases', caseId, 'document_checklist', updatedChecklistJson);
+
+    if (success && isApproved) {
+    // After approving, check if all documents are now complete.
+    const updatedCase = getRowById_('OnboardingCases', caseId);
+    const updatedChecklist = JSON.parse(updatedCase.document_checklist || '{}');
+    
+    const allApproved = PRE_AGREEMENT_DOCUMENTS.every(doc => updatedChecklist[doc]?.status === 'approved');
+    
+    if (allApproved) {
+      // If all documents are approved, generate and send the agreement.
+      generateAndSendAgreement_(updatedCase);
+    }
+  }
+
+  return success;
+}
+
+/**
+ * [PRIVATE] Generates and sends the volunteer agreement for a specific case.
+ * @param {Object} caseDetails The complete case object.
+ */
+export function generateAndSendAgreement_(caseDetails) {
+  try {
+    console.log(`Generating agreement for ${caseDetails.full_name}...`);
+    
+    // 1. Call the API to create the PDF from a template.
+    const agreementPdf = generateAgreementFromTemplate_(caseDetails);
+    
+    // 2. Prepare the email content.
+    const subject = `Your Volunteer Agreement for Equal Rights`;
+    const body = `Hi ${caseDetails.first_name},\n\nPlease find your volunteer agreement attached. Review it carefully and follow the instructions to sign it digitally.\n\nWe look forward to having you on the team!`;
+    
+    // 3. Call the API to send the email with the PDF attachment.
+    sendEmail_(caseDetails.private_email, subject, body, { attachments: [agreementPdf] });
+
+    console.log(`Agreement sent successfully to ${caseDetails.full_name}.`);
+
+    //After sending, update the checklist to require the signed version.
+    const checklist = JSON.parse(caseDetails.document_checklist || '{}');
+    checklist[POST_AGREEMENT_DOCUMENTS[0]] = { status: 'pending_signature', fileId: null };
+    const updatedChecklistJson = JSON.stringify(checklist);
+
+    // Save the updated checklist back to the sheet.
+    updateCell_('OnboardingCases', caseDetails.id, 'document_checklist', updatedChecklistJson);
+
+    console.log(`Agreement sent and checklist updated for ${caseDetails.full_name}.`);
+
+  } catch(e) {
+    console.error(`Failed to generate or send agreement for case ${caseDetails.id}: ${e.message}`);
+  }
 }
 
 /**
