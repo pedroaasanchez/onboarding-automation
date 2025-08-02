@@ -5,26 +5,58 @@
  */
 
 export const ROOT_FOLDER_NAME = 'Onboarding Cases';
+const TEMPLATES_FOLDER_NAME = 'templates';
+
+// region Helper Functions
+/**
+ * Finds a folder within a parent folder, creating it if it doesn't exist.
+ * @private
+ * @param {GoogleAppsScript.Drive.Folder} parentFolder The parent folder to search within.
+ * @param {string} folderName The name of the folder to find or create.
+ * @returns {GoogleAppsScript.Drive.Folder} The found or newly created folder.
+ * @throws {Error} If the parent folder is invalid.
+ */
+const _getOrCreateFolder = (parentFolder, folderName) => {
+  const folders = parentFolder.getFoldersByName(folderName);
+  if (folders.hasNext()) {
+    // Note: If multiple folders have the same name, this will use the first one found.
+    return folders.next();
+  }
+  return parentFolder.createFolder(folderName);
+};
 
 /**
- * [PRIVATE] Sends an email using the GmailApp service.
+ * Replaces all placeholder strings in a Google Doc's body.
+ * @private
+ * @param {GoogleAppsScript.Document.Body} body The body element of the Google Doc.
+ * @param {Object<string, string>} placeholders An object mapping placeholders to their values.
+ */
+const _replacePlaceholdersInDocBody = (body, placeholders) => {
+  for (const [key, value] of Object.entries(placeholders)) {
+    // Ensure value is a string to avoid errors with non-string types.
+    body.replaceText(key, String(value || ''));
+  }
+};
+// endregion
+
+// region Google Workspace APIs
+
+/**
+ * Sends an email using the GmailApp service.
  * @param {string} recipient The recipient's email address.
  * @param {string} subject The subject of the email.
  * @param {string} body The body of the email.
- * @param {Object} options (Optional) Advanced Gmail options, like attachments. Make this "null" if no options should be set
+ * @param {GoogleAppsScript.Gmail.GmailAdvancedOptions} [options] Optional: Advanced Gmail options.
  */
 export function sendEmail_(recipient, subject, body, options) {
-  if (options != null) {
-    GmailApp.sendEmail(recipient, subject, body, options);
-  } else {
-    GmailApp.sendEmail(recipient, subject, body);
-  }
+  // Simplified: GmailApp handles the options argument being null or undefined.
+  GmailApp.sendEmail(recipient, subject, body, options);
 }
 
 /**
- * [PRIVATE] Finds or creates a folder for a specific case and saves a file to it.
+ * Finds or creates a folder for a specific case and saves a file to it.
  * @param {string} caseId The ID of the case, used as the folder name.
- * @param {Blob} fileBlob The file blob to save.
+ * @param {GoogleAppsScript.Base.Blob} fileBlob The file blob to save.
  * @returns {string|null} The ID of the newly created file, or null on failure.
  */
 export function saveFileToDrive_(caseId, fileBlob) {
@@ -34,27 +66,19 @@ export function saveFileToDrive_(caseId, fileBlob) {
       throw new Error(`Root folder "${ROOT_FOLDER_NAME}" not found.`);
     }
     const rootFolder = rootFolders.next();
-
-    const caseFolders = rootFolder.getFoldersByName(caseId);
-    let caseFolder;
-    if (caseFolders.hasNext()) {
-      caseFolder = caseFolders.next();
-    } else {
-      // If the case folder doesn't exist, create it.
-      caseFolder = rootFolder.createFolder(caseId);
-    }
-
+    const caseFolder = _getOrCreateFolder(rootFolder, caseId);
     const newFile = caseFolder.createFile(fileBlob);
     return newFile.getId();
-
   } catch (e) {
-    console.error(`Failed to save file to Drive: ${e.message}`);
+    /** @type {Error | import('gaxios').GaxiosError} */
+    const error = e;
+    console.error(`Failed to save file to Drive: ${error.message}`);
     return null;
   }
 }
 
 /**
- * [PRIVATE] Creates an all-day event in a user's calendar.
+ * Creates an all-day event in a user's calendar.
  * @param {string} ownerEmail The email of the calendar owner.
  * @param {string} title The title of the event.
  * @param {Date} date The date of the event.
@@ -62,18 +86,22 @@ export function saveFileToDrive_(caseId, fileBlob) {
 export function createCalendarEvent_(ownerEmail, title, date) {
   try {
     const calendar = CalendarApp.getCalendarById(ownerEmail);
-    if (calendar) {
-      calendar.createAllDayEvent(title, date);
-    } else {
+    if (!calendar) {
       console.warn(`Could not find calendar for ${ownerEmail}`);
+      return;
     }
+    calendar.createAllDayEvent(title, date);
   } catch (e) {
-    console.error(`Failed to create calendar event for ${ownerEmail}: ${e.message}`);
+    /** @type {Error | import('gaxios').GaxiosError} */
+    const error = e;
+    console.error(
+      `Failed to create calendar event for ${ownerEmail}: ${error.message}`,
+    );
   }
 }
 
 /**
- * [PRIVATE] Gets the email addresses of all members in a Google Group.
+ * Gets the email addresses of all members in a Google Group.
  * @param {string} groupEmail The email address of the Google Group.
  * @returns {string[]} An array of member email addresses.
  */
@@ -82,13 +110,134 @@ export function getRoleEmails_(groupEmail) {
     const group = GroupsApp.getGroupByEmail(groupEmail);
     return group.getUsers().map(user => user.getEmail());
   } catch (e) {
-    console.error(`Could not find group or members for ${groupEmail}: ${e.message}`);
+    /** @type {Error | import('gaxios').GaxiosError} */
+    const error = e;
+    console.error(
+      `Could not find group or members for ${groupEmail}: ${error.message}`,
+    );
     return [];
   }
 }
 
 /**
- * [PRIVATE] Fetches an available IT device from Podio.
+ * Generates a document from a .docx template and returns it as a Blob.
+ * @param {string} templateName The name of the template file (e.g., 'AgreementTemplate.docx').
+ * @param {string} outputFileName The desired name for the output file (without extension).
+ * @param {Object<string, string>} placeholders An object of placeholders to replace.
+ * @param {'application/pdf' | 'application/vnd.google-apps.document'} mimeType The desired mime type of the output file.
+ * @returns {GoogleAppsScript.Base.Blob|null} The generated file as a blob, or null on failure.
+ */
+export function generateDocFromTemplate_(
+  templateName,
+  outputFileName,
+  placeholders,
+  mimeType,
+) {
+  try {
+    const templateFolders = DriveApp.getFoldersByName(TEMPLATES_FOLDER_NAME);
+    if (!templateFolders.hasNext()) {
+      throw new Error(`Templates folder "${TEMPLATES_FOLDER_NAME}" not found.`);
+    }
+    const templateFolder = templateFolders.next();
+
+    const templateFiles = templateFolder.getFilesByName(templateName);
+    if (!templateFiles.hasNext()) {
+      throw new Error(`Template file "${templateName}" not found.`);
+    }
+    const templateFile = templateFiles.next();
+
+    // Create a temporary copy to avoid editing the original template.
+    const tempFile = templateFile.makeCopy(
+      `tmp_${outputFileName}`,
+      templateFolder,
+    );
+    const tempDoc = DocumentApp.openById(tempFile.getId());
+    const body = tempDoc.getBody();
+
+    // Replace all placeholders dynamically.
+    _replacePlaceholdersInDocBody(body, placeholders);
+
+    tempDoc.saveAndClose();
+
+    // Create the blob and clean up the temporary file.
+    const outputBlob = tempFile.getAs(mimeType);
+    outputBlob.setName(`${outputFileName}.${outputBlob.getName().split('.').pop()}`); // Set the final name for the blob
+    tempFile.setTrashed(true);
+
+    return outputBlob;
+  } catch (e) {
+    /** @type {Error | import('gaxios').GaxiosError} */
+    const error = e;
+    console.error(
+      `Failed to generate document from template "${templateName}": ${error.message}`,
+    );
+    return null;
+  }
+}
+
+/**
+ * Finds a Google Doc email template, replaces placeholders, and sends the email.
+ * @param {string} recipient The recipient's email address.
+ * @param {string} templateName The name of the template file in 'templates/emails'.
+ * @param {Object<string, string>} placeholders An object of placeholders to replace.
+ * @param {GoogleAppsScript.Gmail.GmailAdvancedOptions} [options] Optional: Advanced options for sendEmail_.
+ */
+export function sendEmailFromTemplate_(
+  recipient,
+  templateName,
+  placeholders,
+  options,
+) {
+  try {
+    const rootTemplateFolders = DriveApp.getFoldersByName(TEMPLATES_FOLDER_NAME);
+    if (!rootTemplateFolders.hasNext()) {
+      throw new Error(`Root template folder "${TEMPLATES_FOLDER_NAME}" not found.`);
+    }
+    const emailTemplateFolder = _getOrCreateFolder(
+      rootTemplateFolders.next(),
+      'emails',
+    );
+
+    const templateFiles = emailTemplateFolder.getFilesByName(
+      `${templateName}.docx`,
+    );
+    if (!templateFiles.hasNext()) {
+      throw new Error(`Email template "${templateName}.docx" not found.`);
+    }
+    const templateFile = templateFiles.next();
+    const doc = DocumentApp.openById(templateFile.getId());
+    const docBody = doc.getBody();
+
+    // Assumes the first line of the doc is the subject and the rest is the body.
+    let subject = docBody.getParagraphs()[0].getText();
+    let body = docBody.getText().substring(subject.length).trim();
+
+    // Replace all placeholders in both subject and body.
+    for (const [key, value] of Object.entries(placeholders)) {
+      // Use a global RegExp to replace ALL occurrences of the placeholder.
+      const escapedKey = key.replace(/([.*+?^=!:${}()|\[\]\/\\])/g, '\\$1');
+      const regex = new RegExp(escapedKey, 'g');
+      subject = subject.replace(regex, String(value || ''));
+      body = body.replace(regex, String(value || ''));
+    }
+
+    sendEmail_(recipient, subject, body, options);
+  } catch (e) {
+    /** @type {Error | import('gaxios').GaxiosError} */
+    const error = e;
+    console.error(
+      `Failed to send email from template "${templateName}": ${error.message}`,
+    );
+  }
+}
+
+// endregion
+
+// region Podio APIs (Future Implementation)
+/**
+ * Fetches an available IT device from Podio.
+ * @param {string} type
+ * @param {string} location
  * @returns {Object|null} A device object or null.
  */
 export function getAvailableDeviceFromPodio_(type, location) {
@@ -98,7 +247,9 @@ export function getAvailableDeviceFromPodio_(type, location) {
 }
 
 /**
- * [PRIVATE] Assigns an IT device to an intern in Podio.
+ * Assigns an IT device to an intern in Podio.
+ * @param {string} deviceId
+ * @param {string} internName
  */
 export function assignDeviceInPodio_(deviceId, internName) {
   // TODO: Implement UrlFetchApp call to Podio API.
@@ -107,7 +258,9 @@ export function assignDeviceInPodio_(deviceId, internName) {
 }
 
 /**
- * [PRIVATE] Fetches an available logistics item (e.g., Keys) from Podio.
+ * Fetches an available logistics item (e.g., Keys) from Podio.
+ * @param {string} type
+ * @param {string} location
  */
 export function getAvailableLogisticsFromPodio_(type, location) {
   // TODO: Implement UrlFetchApp call to Podio API.
@@ -116,73 +269,13 @@ export function getAvailableLogisticsFromPodio_(type, location) {
 }
 
 /**
- * [PRIVATE] Assigns a logistics item to an intern in Podio.
+ * Assigns a logistics item to an intern in Podio.
+ * @param {string} itemId
+ * @param {string} internName
  */
 export function assignLogisticsInPodio_(itemId, internName) {
   // TODO: Implement UrlFetchApp call to Podio API.
   console.log(`Assigned logistics item ${itemId} to ${internName} in Podio.`);
   return true;
 }
-
-/**
- * [PRIVATE] Generates a PDF agreement from a .docx template.
- * @param {Object} caseDetails The data object for the intern.
- * @returns {Blob} The generated PDF file as a blob.
- */
-export function generateAgreementFromTemplate_(caseDetails) {
-  const templateFolder = DriveApp.getFoldersByName('templates').next();
-  const templateFile = templateFolder.getFilesByName('AgreementTemplate.docx').next();
-
-  // Create a temporary copy of the template to edit.
-  const tempFile = templateFile.makeCopy(`Agreement - ${caseDetails.full_name}`, templateFolder);
-  const tempDoc = DocumentApp.openById(tempFile.getId());
-  const body = tempDoc.getBody();
-
-  // Replace all placeholders with data from the case.
-  body.replaceText('{{FULL_NAME}}', caseDetails.full_name);
-  body.replaceText('{{START_DATE}}', new Date(caseDetails.intern_starting_date).toLocaleDateString('de-DE'));
-  body.replaceText('{{OFFICE}}', caseDetails.office);
-  body.replaceText('{{SUPERVISOR}}', caseDetails.supervisor);
-  // ... add more replaceText calls for any other placeholders ...
-
-  tempDoc.saveAndClose();
-
-  // Create the PDF and clean up the temporary file.
-  const pdfBlob = tempFile.getAs('application/pdf');
-  tempFile.setTrashed(true); // Delete the temporary Google Doc
-
-  return pdfBlob;
-}
-
-/**
- * [PRIVATE] Finds a Google Doc email template, replaces placeholders, and sends the email.
- * Assumes the first line of the doc is the subject and the rest is the body.
- * @param {string} recipient The recipient's email address.
- * @param {string} templateName The name of the template file in the 'templates' folder.
- * @param {Object} placeholders An object of placeholders to replace, e.g., {'{{FULL_NAME}}': 'Jane Doe'}.
- * @param {Object} options Optional: Advanced options like attachments for sendEmail_.
- */
-export function sendEmailFromTemplate_(recipient, templateName, placeholders, options) {
-  try {
-    const rootTemplateFolder = DriveApp.getFoldersByName('templates').next();
-    const emailTemplateFolder = rootTemplateFolder.getFoldersByName('emails').next();
-    const templateFile = emailTemplateFolder.getFilesByName(`${templateName}.docx`).next();
-
-    const doc = DocumentApp.openById(templateFile.getId());
-
-    let subject = doc.getBody().getParagraphs()[0].getText();
-    let body = doc.getBody().getText().substring(subject.length).trim();
-
-    // Replace all placeholders in both the subject and the body
-    for (const [key, value] of Object.entries(placeholders)) {
-      subject = subject.replace(key, value);
-      body = body.replace(key, value);
-    }
-
-    // Call the generic sender function
-    sendEmail_(recipient, subject, body, options);
-
-  } catch (e) {
-    console.error(`Failed to send email from template "${templateName}": ${e.message}`);
-  }
-}
+// endregion
