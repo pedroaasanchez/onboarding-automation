@@ -18,6 +18,7 @@ export function initialize(idFromScriptlet) {
   document.getElementById('save-button').addEventListener('click', saveChanges);
   document.getElementById('back-button').addEventListener('click', goBack);
   document.getElementById('documents-list').addEventListener('click', handleDocumentAction);
+  document.getElementById('tasks-table-body').addEventListener('click', handleTaskAction);
 
   google.script.run.withSuccessHandler(url => {
     webAppUrl = url;
@@ -70,10 +71,21 @@ function renderPage(caseDetails) {
   if (caseDetails.checklist && caseDetails.checklist.length > 0) {
     caseDetails.checklist.forEach(task => {
       const deadline = task.due_date ? new Date(task.due_date).toLocaleDateString('de-DE') : '-';
-      tasksBody.innerHTML += `<tr class="text-sm"><td class="px-4 py-3">${task.title || '-'}</td><td class="px-4 py-3">${task.owner || '-'}</td><td class="px-4 py-3">${deadline}</td><td class="px-4 py-3">${task.status || '-'}</td></tr>`;
+      let actionCell = '';
+      if (task.status !== 'Done') {
+        actionCell = `<button data-task-id="${task.id}" class="text-xs text-green-700 hover:underline">Mark as Done</button>`;
+      }
+      tasksBody.innerHTML += `
+      <tr class="text-sm">
+      <td class="px-4 py-3">${task.title || '-'}</td>
+      <td class="px-4 py-3">${task.owner || '-'}</td>
+      <td class="px-4 py-3">${deadline}</td>
+      <td class="px-4 py-3">${task.status || '-'}</td>
+      <td class="px-4 py-3">${actionCell}</td>
+      </tr>`;
     });
   } else {
-    tasksBody.innerHTML = '<tr><td colspan="4" class="px-4 py-3 text-center text-gray-500">No tasks found.</td></tr>';
+    tasksBody.innerHTML = '<tr><td colspan="5" class="px-4 py-3 text-center text-gray-500">No tasks found.</td></tr>';
   }
 
   const docList = document.getElementById('documents-list');
@@ -173,7 +185,7 @@ function handleDocumentAction(event) {
 
 function handleApprove(caseId, documentName) {
   if (!confirm(`Are you sure you want to approve "${documentName}"?`)) return;
-  
+
   google.script.run
     .withSuccessHandler(() => {
       alert('Document approved successfully. Refreshing...');
@@ -193,6 +205,23 @@ function handleReject(caseId, documentName) {
       })
       .withFailureHandler(showError)
       .updateDocumentStatus(caseId, documentName, false, reason);
+  }
+}
+
+function handleTaskAction(event) {
+  // Use event delegation to check if a "Mark as Done" button was clicked.
+  const taskId = event.target.dataset.taskId;
+  if (taskId) {
+    if (!confirm(`Are you sure you want to mark task ${taskId} as Done?`)) return;
+
+    google.script.run
+      .withSuccessHandler(() => {
+        alert('Task updated successfully. Refreshing...');
+        // Refresh the page data to show the new status
+        google.script.run.withSuccessHandler(renderPage).getOnboardingDetails(caseId);
+      })
+      .withFailureHandler(showError)
+      .markTaskAsDone(taskId);
   }
 }
 

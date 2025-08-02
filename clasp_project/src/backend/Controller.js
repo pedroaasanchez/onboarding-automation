@@ -477,3 +477,13 @@ export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
   const updatedChecklistJson = JSON.stringify(checklist);
   return updateCell_('OnboardingCases', caseId, 'document_checklist', updatedChecklistJson);
 }
+
+/**
+ * [PUBLIC] Marks a specific task as 'Done'.
+ * @param {string} taskId The ID of the task to update.
+ * @returns {boolean} True on success.
+ */
+export function markTaskAsDone(taskId) {
+  // This reuses your existing updateTaskStatus logic.
+  return this.updateTaskStatus(taskId, 'Done');
+}
