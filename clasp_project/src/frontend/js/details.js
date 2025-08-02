@@ -17,6 +17,7 @@ export function initialize(idFromScriptlet) {
   // Attach event listeners programmatically instead of using inline 'onclick'.
   document.getElementById('save-button').addEventListener('click', saveChanges);
   document.getElementById('back-button').addEventListener('click', goBack);
+  document.getElementById('documents-list').addEventListener('click', handleDocumentAction);
 
   google.script.run.withSuccessHandler(url => {
     webAppUrl = url;
@@ -54,7 +55,7 @@ function renderPage(caseDetails) {
     return;
   }
   currentCaseData = caseDetails;
-  
+
   document.getElementById('loader').style.display = 'none';
   document.getElementById('main-content').style.display = 'block';
 
@@ -63,7 +64,7 @@ function renderPage(caseDetails) {
   document.getElementById('office-input').value = caseDetails.office || '';
   document.getElementById('supervisor-input').value = caseDetails.supervisor || '';
   document.getElementById('status-select').value = caseDetails.status || 'In Vorbereitung';
-  
+
   const tasksBody = document.getElementById('tasks-table-body');
   tasksBody.innerHTML = '';
   if (caseDetails.checklist && caseDetails.checklist.length > 0) {
@@ -84,12 +85,35 @@ function renderPage(caseDetails) {
     docNames.forEach(name => {
       const doc = checklist[name];
       const fileLink = doc.fileUrl ? `<a href="${doc.fileUrl}" target="_blank" class="text-red-600 hover:underline">View File</a>` : '<span>No file</span>';
-      docList.innerHTML += `<li class="flex items-center justify-between text-sm"><div><p class="font-medium">${name}</p><p>Status: ${doc.status}</p></div>${fileLink}</li>`;
+
+      let actionButtons = '';
+      if (doc.status === 'submitted_for_review') {
+        actionButtons = `
+          <div class="flex gap-2">
+            <button data-action="approve" data-doc-name="${name}" class="text-xs text-green-700 hover:underline">Approve</button>
+            <button data-action="reject" data-doc-name="${name}" class="text-xs text-red-700 hover:underline">Reject</button>
+          </div>
+        `;
+      }
+
+      const listItem = `
+        <li class="flex items-center justify-between text-sm">
+          <div>
+            <p class="font-medium text-gray-900">${name}</p>
+            <p class="text-gray-500">Status: ${doc.status}</p>
+          </div>
+          <div class="flex items-center gap-4">
+            ${fileLink}
+            ${actionButtons}
+          </div>
+        </li>
+      `;
+      docList.innerHTML += listItem;
     });
   } else {
     docList.innerHTML = '<p class="text-sm text-gray-500">No documents required or found.</p>';
   }
-  
+
   document.getElementById('notes-textarea').value = caseDetails.notes || '';
 }
 
@@ -100,10 +124,10 @@ function saveChanges() {
 
   const updates = [];
   const fieldsToUpdate = {
-      office: document.getElementById('office-input').value,
-      supervisor: document.getElementById('supervisor-input').value,
-      status: document.getElementById('status-select').value,
-      notes: document.getElementById('notes-textarea').value
+    office: document.getElementById('office-input').value,
+    supervisor: document.getElementById('supervisor-input').value,
+    status: document.getElementById('status-select').value,
+    notes: document.getElementById('notes-textarea').value
   };
 
   for (const field in fieldsToUpdate) {
@@ -122,16 +146,56 @@ function saveChanges() {
 
   google.script.run
     .withSuccessHandler(() => {
-        alert('Changes saved successfully!');
-        saveButton.disabled = false;
-        saveButton.textContent = 'Save Changes';
-        // Re-fetch details to ensure the UI reflects the saved state
-        google.script.run.withSuccessHandler(renderPage).getOnboardingDetails(caseId);
+      alert('Changes saved successfully!');
+      saveButton.disabled = false;
+      saveButton.textContent = 'Save Changes';
+      // Re-fetch details to ensure the UI reflects the saved state
+      google.script.run.withSuccessHandler(renderPage).getOnboardingDetails(caseId);
     })
     .withFailureHandler(showError)
     .updateMultipleCaseFields(caseId, updates);
 }
-    
+
+function handleDocumentAction(event) {
+  // Check if a button was clicked
+  if (event.target.tagName !== 'BUTTON') return;
+
+  const action = event.target.dataset.action;
+  const docName = event.target.dataset.docName;
+  const caseId = currentCaseData.id;
+
+  if (action === 'approve') {
+    handleApprove(caseId, docName);
+  } else if (action === 'reject') {
+    handleReject(caseId, docName);
+  }
+}
+
+function handleApprove(caseId, documentName) {
+  if (!confirm(`Are you sure you want to approve "${documentName}"?`)) return;
+  
+  google.script.run
+    .withSuccessHandler(() => {
+      alert('Document approved successfully. Refreshing...');
+      google.script.run.withSuccessHandler(renderPage).getOnboardingDetails(caseId);
+    })
+    .withFailureHandler(showError)
+    .updateDocumentStatus(caseId, documentName, true, 'Approved by Admin');
+}
+
+function handleReject(caseId, documentName) {
+  const reason = prompt(`Please provide a reason for rejecting "${documentName}":`);
+  if (reason) {
+    google.script.run
+      .withSuccessHandler(() => {
+        alert('Document rejected successfully. Refreshing...');
+        google.script.run.withSuccessHandler(renderPage).getOnboardingDetails(caseId);
+      })
+      .withFailureHandler(showError)
+      .updateDocumentStatus(caseId, documentName, false, reason);
+  }
+}
+
 function goBack() {
   if (webAppUrl) {
     window.location.href = webAppUrl;

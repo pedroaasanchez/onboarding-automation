@@ -23,6 +23,7 @@
     "build:frontend": "cd src/frontend && node build.js",
     "build": "npm run build:backend && npm run build:frontend && copyfiles appsscript.json dist/",
     "push": "npm run build && clasp push",
-    "test": "jest"
+    "test": "jest",
+    "dev": "cd src/frontend && node run dev"
   }
 }
