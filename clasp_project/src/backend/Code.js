@@ -5,24 +5,24 @@
  */
 export function onFormSubmit(e) {
   try {
-    // e.namedValues is an object like: {'First Name': ['John'], 'Last Name': ['Doe']}
     const caseData = {
       firstName: e.namedValues['First Name'][0],
       lastName: e.namedValues['Last Name'][0],
       privateEmail: e.namedValues['Private Email Address'][0],
       internStartingDate: e.namedValues['Starting Date'][0],
       office: e.namedValues['Office'][0],
-      supervisor: e.namedValues['Supervisor'][0], 
+      supervisor: e.namedValues['Supervisor'][0],
     };
-    
+
     // Call the database function with the clean data object.
     const newCase = processNewOnboardingCase(caseData);
-    
-    // Optional: Log success or send a confirmation email.
+
+    // Log success
     console.log(`Successfully created new case: ${newCase.id}`);
 
   } catch (error) {
-    // Optional: Log any errors for debugging.
+    /** @type {Error | import('gaxios').GaxiosError} */
+    // Log any errors for debugging.
     console.error(`Failed to add case: ${error.message}`);
   }
 }
