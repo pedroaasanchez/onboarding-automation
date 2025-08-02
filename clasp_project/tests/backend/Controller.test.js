@@ -21,6 +21,8 @@ jest.mock("../../src/backend/APIs", () => ({
   assignLogisticsInPodio_: jest.fn(),
   saveFileToDrive_: jest.fn(),
   getRoleEmails_: jest.fn(),
+  sendEmailFromTemplate_: jest.fn(),
+  generateAgreementFromTemplate_: jest.fn(),
 }), { virtual: true });
 
 
@@ -452,5 +454,159 @@ describe('handleDocumentUpload', () => {
     // Ensure no follow-up actions were taken
     expect(submitSpy).not.toHaveBeenCalled();
     expect(addTaskSpy).not.toHaveBeenCalled();
+  });
+});
+
+// =========================================================================
+// TEST SUITE: updateDocumentStatus
+// =========================================================================
+describe('updateDocumentStatus', () => {
+  // This setup runs before each test in this suite.
+  beforeEach(() => {
+    jest.clearAllMocks();
+
+    // Set up global bridges for the mocked functions this test suite needs.
+    global.getRowById_ = Database.getRowById_;
+    global.getAllRows_ = Database.getAllRows_;
+    global.updateCell_ = Database.updateCell_;
+    global.sendEmail_ = APIs.sendEmail_;
+    global.getRoleEmails_ = APIs.getRoleEmails_;
+    global.sendEmailFromTemplate_ = APIs.sendEmailFromTemplate_;
+    global.generateAgreementFromTemplate_ = APIs.generateAgreementFromTemplate_;
+
+    generateAndSendAgreement_Spy = jest.spyOn(Controller, 'generateAndSendAgreement_').mockImplementation(() => { });
+
+    // Mock the PRE_AGREEMENT_DOCUMENTS constant used in the function
+    global.PRE_AGREEMENT_DOCUMENTS = ["Bank Details", "Learning Agreement"];
+  });
+
+  // --- GREEN TEST: Approving a Standard Document ---
+  it('should approve a document and complete the associated review task', () => {
+    // ARRANGE
+    const caseId = 'C-123';
+    const docName = 'Bank Details';
+    const mockCase = {
+      id: caseId,
+      full_name: 'Jane Doe',
+      document_checklist: `{"${docName}":{"status":"submitted_for_review"}}`
+    };
+    const mockTasks = [{ id: 'T-REVIEW', title: `Review ${docName} for Jane Doe` }];
+
+    Database.getRowById_.mockReturnValue(mockCase);
+    Database.getAllRows_.mockReturnValue(mockTasks);
+
+    // ACT
+    Controller.updateDocumentStatus(caseId, docName, true, 'Approved by Admin');
+
+    // ASSERT
+    // 1. Verify the document checklist was updated to "approved".
+    const expectedChecklist = { "Bank Details": { status: "approved" } };
+    expect(Database.updateCell_).toHaveBeenCalledWith('OnboardingCases', caseId, 'document_checklist', JSON.stringify(expectedChecklist));
+
+    // 2. Verify the review task was marked as "Done".
+    expect(Database.updateCell_).toHaveBeenCalledWith('Tasks', 'T-REVIEW', 'status', 'Done');
+
+    // 3. Verify no payroll email was sent for a standard document.
+    expect(APIs.sendEmailFromTemplate_).not.toHaveBeenCalled();
+  });
+
+  // --- GREEN TEST: Approving the Volunteer Agreement ---
+  it('should send an email to payroll when the "Signed Volunteer Agreement" is approved', () => {
+    // ARRANGE
+    const caseId = 'C-123';
+    const docName = 'Signed Volunteer Agreement';
+    const mockCase = {
+      id: caseId,
+      full_name: 'Jane Doe',
+      intern_starting_date: '2025-10-01',
+      iban: 'DE12345',
+      private_email: 'jane@example.com',
+      document_checklist: `{"${docName}":{"status":"submitted_for_review"}}`
+    };
+    const payrollEmail = 'payroll@example.com';
+
+    Database.getRowById_.mockReturnValue(mockCase);
+    Database.getAllRows_.mockReturnValue([]); // No review task for this test
+    APIs.getRoleEmails_.mockReturnValue([payrollEmail]);
+
+    // ACT
+    Controller.updateDocumentStatus(caseId, docName, true, 'Approved');
+
+    // ASSERT
+    expect(APIs.sendEmailFromTemplate_).toHaveBeenCalledTimes(1);
+    expect(APIs.sendEmailFromTemplate_).toHaveBeenCalledWith(
+      payrollEmail,
+      'New Intern Registration',
+      expect.objectContaining({ '{{FULL_NAME}}': 'Jane Doe', '{{IBAN}}': 'DE12345' })
+    );
+  });
+
+  // --- GREEN TEST: Rejecting a Document ---
+  it('should reject a document, clear its fileId, and notify the intern', () => {
+    // ARRANGE
+    const caseId = 'C-123';
+    const docName = 'Bank Details';
+    const reason = 'Photo was blurry.';
+    const mockCase = {
+      id: caseId,
+      first_name: 'Jane',
+      private_email: 'jane@example.com',
+      document_checklist: `{"${docName}":{"status":"submitted_for_review", "fileId": "old_file_id"}}`
+    };
+    Database.getRowById_.mockReturnValue(mockCase);
+
+    // ACT
+    Controller.updateDocumentStatus(caseId, docName, false, reason);
+
+    // ASSERT
+    // 1. Verify the checklist was updated to "rejected" and fileId cleared.
+    const expectedChecklist = { "Bank Details": { status: "rejected", fileId: null } };
+    expect(Database.updateCell_).toHaveBeenCalledWith('OnboardingCases', caseId, 'document_checklist', JSON.stringify(expectedChecklist));
+
+    // 2. Verify the intern was notified with the correct reason.
+    expect(APIs.sendEmail_).toHaveBeenCalledTimes(1);
+    expect(APIs.sendEmail_).toHaveBeenCalledWith(
+      'jane@example.com',
+      expect.any(String),
+      expect.stringContaining(reason),
+      null
+    );
+  });
+
+  // --- RED TEST: Document Not in Review State ---
+  it('should throw an error if trying to update a document that is not "submitted_for_review"', () => {
+    // ARRANGE
+    const mockCase = { id: 'C-123', document_checklist: `{"Bank Details":{"status":"missing"}}` };
+    Database.getRowById_.mockReturnValue(mockCase);
+
+    // ACT & ASSERT
+    expect(() => {
+      Controller.updateDocumentStatus('C-123', 'Bank Details', true, 'Approved');
+    }).toThrow('Document "Bank Details" is not in a state that can be updated.');
+  });
+
+  // --- EDGE CASE: Triggering Agreement Generation ---
+  it('should call generateAndSendAgreement_ when the last pre-agreement document is approved', () => {
+    // ARRANGE
+    const docName = 'Learning Agreement';
+    const initialChecklist = {
+      "Bank Details": { status: "approved" },
+      "Learning Agreement": { status: "submitted_for_review" }
+    };
+    const mockCase = { id: 'C-123', document_checklist: JSON.stringify(initialChecklist) };
+
+    Database.getRowById_.mockReturnValue(mockCase);
+
+    // Mock the other dependencies as before.
+    Database.updateCell_.mockReturnValue(true);
+    Database.getAllRows_.mockReturnValue([]); // No review task
+
+    // ACT
+    Controller.updateDocumentStatus('C-123', docName, true, 'Approved');
+
+    // ASSERT
+    // The test will now pass because it correctly models the behavior of your updated function.
+    expect(generateAndSendAgreement_Spy).toHaveBeenCalledTimes(1);
+    expect(generateAndSendAgreement_Spy).toHaveBeenCalledWith(expect.objectContaining({ id: 'C-123' }));
   });
 });

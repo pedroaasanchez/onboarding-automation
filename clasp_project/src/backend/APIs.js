@@ -153,3 +153,34 @@ export function generateAgreementFromTemplate_(caseDetails) {
 
   return pdfBlob;
 }
+
+/**
+ * [PRIVATE] Finds a Google Doc email template, replaces placeholders, and sends the email.
+ * Assumes the first line of the doc is the subject and the rest is the body.
+ * @param {string} recipient The recipient's email address.
+ * @param {string} templateName The name of the template file in the 'templates' folder.
+ * @param {Object} placeholders An object of placeholders to replace, e.g., {'{{FULL_NAME}}': 'Jane Doe'}.
+ * @param {Object} options Optional: Advanced options like attachments for sendEmail_.
+ */
+export function sendEmailFromTemplate_(recipient, templateName, placeholders, options) {
+  try {
+    const templateFolder = DriveApp.getFoldersByName('templates').next();
+    const templateFile = templateFolder.getFilesByName(`Email - ${templateName}.gdoc`).next();
+    const doc = DocumentApp.openById(templateFile.getId());
+    
+    let subject = doc.getBody().getParagraphs()[0].getText();
+    let body = doc.getBody().getText().substring(subject.length).trim();
+
+    // Replace all placeholders in both the subject and the body
+    for (const [key, value] of Object.entries(placeholders)) {
+      subject = subject.replace(key, value);
+      body = body.replace(key, value);
+    }
+    
+    // Call the generic sender function
+    sendEmail_(recipient, subject, body, options);
+    
+  } catch (e) {
+    console.error(`Failed to send email from template "${templateName}": ${e.message}`);
+  }
+}
