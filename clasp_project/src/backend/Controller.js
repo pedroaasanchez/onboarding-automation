@@ -136,9 +136,9 @@ export function addCase(caseData) {
     }
 
     const documentChecklist = {};
-  PRE_AGREEMENT_DOCUMENTS.forEach(docName => {
-    documentChecklist[docName] = { status: "missing", fileId: null };
-  });
+    PRE_AGREEMENT_DOCUMENTS.forEach(docName => {
+        documentChecklist[docName] = { status: "missing", fileId: null };
+    });
 
     const newCase = {
         id: `C-${Date.now()}`,
@@ -423,10 +423,15 @@ export function handleDocumentUpload(caseId, documentName, fileObject) {
     // 3. Create a review task for the admin.
     const targetCase = getRowById_('OnboardingCases', caseId);
     const reviewDueDate = getNBusinessDaysFromNow_(3);
+    let taskOwner = 'Berlin Admin'; // Or a Google Group email like 'berlin-admins@example.com'
+
+    if (documentName === 'Signed Volunteer Agreement') {
+        taskOwner = 'Greek Admin'; // Or a group email like 'greek-admins@example.com'
+    }
 
     const reviewTask = {
         title: `Review ${documentName} for ${targetCase.full_name}`,
-        owner: 'Berlin Admin', // Or a Google Group email like 'berlin-admins@example.com'
+        owner: taskOwner, 
         dueDate: reviewDueDate,
         body: `Please review the submitted document here: ${fileUrl}`
     };
@@ -443,55 +448,55 @@ export function handleDocumentUpload(caseId, documentName, fileObject) {
  * @returns {boolean} True on success.
  */
 export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
-  const targetCase = getRowById_('OnboardingCases', caseId);
-  if (!targetCase) throw new Error(`Case with ID "${caseId}" not found.`);
+    const targetCase = getRowById_('OnboardingCases', caseId);
+    if (!targetCase) throw new Error(`Case with ID "${caseId}" not found.`);
 
-  const checklist = JSON.parse(targetCase.document_checklist || '{}');
-  const documentState = checklist[documentName];
+    const checklist = JSON.parse(targetCase.document_checklist || '{}');
+    const documentState = checklist[documentName];
 
-  if (!documentState || documentState.status !== 'submitted_for_review') {
-    throw new Error(`Document "${documentName}" is not in a state that can be updated.`);
-  }
-
-  // --- Conditional Logic ---
-  if (isApproved) {
-    documentState.status = 'approved';
-    
-    // Find and complete the associated review task.
-    const reviewTaskTitle = `Review ${documentName} for ${targetCase.full_name}`;
-    const allTasks = getAllRows_('Tasks');
-    const reviewTask = allTasks.find(t => t.title === reviewTaskTitle);
-    if (reviewTask) {
-      updateCell_('Tasks', reviewTask.id, 'status', 'Done');
+    if (!documentState || documentState.status !== 'submitted_for_review') {
+        throw new Error(`Document "${documentName}" is not in a state that can be updated.`);
     }
-  } else { // If rejecting
-    documentState.status = 'rejected';
-    documentState.fileId = null; // Clear the invalid file ID.
-    
-    // Notify the intern about the rejection.
-    const subject = `Action Required: Your Document Submission`;
-    const body = `Hi ${targetCase.first_name},\n\nYour submitted document "${documentName}" has been reviewed.\n\nStatus: Rejected\nReason: ${reason}\n\nPlease upload a corrected version.`;
-    sendEmail_(targetCase.private_email, subject, body, null);
-  }
 
-  // Save the updated checklist back to the sheet.
-  const updatedChecklistJson = JSON.stringify(checklist);
-  const success = updateCell_('OnboardingCases', caseId, 'document_checklist', updatedChecklistJson);
+    // --- Conditional Logic ---
+    if (isApproved) {
+        documentState.status = 'approved';
+
+        // Find and complete the associated review task.
+        const reviewTaskTitle = `Review ${documentName} for ${targetCase.full_name}`;
+        const allTasks = getAllRows_('Tasks');
+        const reviewTask = allTasks.find(t => t.title === reviewTaskTitle);
+        if (reviewTask) {
+            updateCell_('Tasks', reviewTask.id, 'status', 'Done');
+        }
+    } else { // If rejecting
+        documentState.status = 'rejected';
+        documentState.fileId = null; // Clear the invalid file ID.
+
+        // Notify the intern about the rejection.
+        const subject = `Action Required: Your Document Submission`;
+        const body = `Hi ${targetCase.first_name},\n\nYour submitted document "${documentName}" has been reviewed.\n\nStatus: Rejected\nReason: ${reason}\n\nPlease upload a corrected version.`;
+        sendEmail_(targetCase.private_email, subject, body, null);
+    }
+
+    // Save the updated checklist back to the sheet.
+    const updatedChecklistJson = JSON.stringify(checklist);
+    const success = updateCell_('OnboardingCases', caseId, 'document_checklist', updatedChecklistJson);
 
     if (success && isApproved) {
-    // After approving, check if all documents are now complete.
-    const updatedCase = getRowById_('OnboardingCases', caseId);
-    const updatedChecklist = JSON.parse(updatedCase.document_checklist || '{}');
-    
-    const allApproved = PRE_AGREEMENT_DOCUMENTS.every(doc => updatedChecklist[doc]?.status === 'approved');
-    
-    if (allApproved) {
-      // If all documents are approved, generate and send the agreement.
-      generateAndSendAgreement_(updatedCase);
-    }
-  }
+        // After approving, check if all documents are now complete.
+        const updatedCase = getRowById_('OnboardingCases', caseId);
+        const updatedChecklist = JSON.parse(updatedCase.document_checklist || '{}');
 
-  return success;
+        const allApproved = PRE_AGREEMENT_DOCUMENTS.every(doc => updatedChecklist[doc]?.status === 'approved');
+
+        if (allApproved) {
+            // If all documents are approved, generate and send the agreement.
+            generateAndSendAgreement_(updatedCase);
+        }
+    }
+
+    return success;
 }
 
 /**
@@ -499,34 +504,34 @@ export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
  * @param {Object} caseDetails The complete case object.
  */
 export function generateAndSendAgreement_(caseDetails) {
-  try {
-    console.log(`Generating agreement for ${caseDetails.full_name}...`);
-    
-    // 1. Call the API to create the PDF from a template.
-    const agreementPdf = generateAgreementFromTemplate_(caseDetails);
-    
-    // 2. Prepare the email content.
-    const subject = `Your Volunteer Agreement for Equal Rights`;
-    const body = `Hi ${caseDetails.first_name},\n\nPlease find your volunteer agreement attached. Review it carefully and follow the instructions to sign it digitally.\n\nWe look forward to having you on the team!`;
-    
-    // 3. Call the API to send the email with the PDF attachment.
-    sendEmail_(caseDetails.private_email, subject, body, { attachments: [agreementPdf] });
+    try {
+        console.log(`Generating agreement for ${caseDetails.full_name}...`);
 
-    console.log(`Agreement sent successfully to ${caseDetails.full_name}.`);
+        // 1. Call the API to create the PDF from a template.
+        const agreementPdf = generateAgreementFromTemplate_(caseDetails);
 
-    //After sending, update the checklist to require the signed version.
-    const checklist = JSON.parse(caseDetails.document_checklist || '{}');
-    checklist[POST_AGREEMENT_DOCUMENTS[0]] = { status: 'pending_signature', fileId: null };
-    const updatedChecklistJson = JSON.stringify(checklist);
+        // 2. Prepare the email content.
+        const subject = `Your Volunteer Agreement for Equal Rights`;
+        const body = `Hi ${caseDetails.first_name},\n\nPlease find your volunteer agreement attached. Review it carefully and follow the instructions to sign it digitally.\n\nWe look forward to having you on the team!`;
 
-    // Save the updated checklist back to the sheet.
-    updateCell_('OnboardingCases', caseDetails.id, 'document_checklist', updatedChecklistJson);
+        // 3. Call the API to send the email with the PDF attachment.
+        sendEmail_(caseDetails.private_email, subject, body, { attachments: [agreementPdf] });
 
-    console.log(`Agreement sent and checklist updated for ${caseDetails.full_name}.`);
+        console.log(`Agreement sent successfully to ${caseDetails.full_name}.`);
 
-  } catch(e) {
-    console.error(`Failed to generate or send agreement for case ${caseDetails.id}: ${e.message}`);
-  }
+        //After sending, update the checklist to require the signed version.
+        const checklist = JSON.parse(caseDetails.document_checklist || '{}');
+        checklist[POST_AGREEMENT_DOCUMENTS[0]] = { status: 'pending_signature', fileId: null };
+        const updatedChecklistJson = JSON.stringify(checklist);
+
+        // Save the updated checklist back to the sheet.
+        updateCell_('OnboardingCases', caseDetails.id, 'document_checklist', updatedChecklistJson);
+
+        console.log(`Agreement sent and checklist updated for ${caseDetails.full_name}.`);
+
+    } catch (e) {
+        console.error(`Failed to generate or send agreement for case ${caseDetails.id}: ${e.message}`);
+    }
 }
 
 /**
@@ -535,6 +540,6 @@ export function generateAndSendAgreement_(caseDetails) {
  * @returns {boolean} True on success.
  */
 export function markTaskAsDone(taskId) {
-  // This reuses your existing updateTaskStatus logic.
-  return this.updateTaskStatus(taskId, 'Done');
+    // This reuses your existing updateTaskStatus logic.
+    return this.updateTaskStatus(taskId, 'Done');
 }

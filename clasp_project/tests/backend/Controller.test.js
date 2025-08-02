@@ -3,24 +3,24 @@ const Controller = require("../../src/backend/Controller");
 
 // Mock the entire Database module.
 jest.mock("../../src/backend/Database", () => ({
-    getAllRows_: jest.fn(),
-    getRowById_: jest.fn(),
-    updateCell_: jest.fn(),
-    appendRow_: jest.fn(),
-    deleteRow: jest.fn(),
+  getAllRows_: jest.fn(),
+  getRowById_: jest.fn(),
+  updateCell_: jest.fn(),
+  appendRow_: jest.fn(),
+  deleteRow: jest.fn(),
 }), { virtual: true });
 
 //Mock the API module. 
 jest.mock("../../src/backend/APIs", () => ({
-    sendEmail_: jest.fn(),
-    saveFileToDrive_: jest.fn(),
-    createCalendarEvent_: jest.fn(),
-    getAvailableDeviceFromPodio_: jest.fn(),
-    assignDeviceInPodio_: jest.fn(),
-    getAvailableLogisticsFromPodio_: jest.fn(),
-    assignLogisticsInPodio_: jest.fn(),
-    saveFileToDrive_: jest.fn(),
-    getRoleEmails_: jest.fn(),
+  sendEmail_: jest.fn(),
+  saveFileToDrive_: jest.fn(),
+  createCalendarEvent_: jest.fn(),
+  getAvailableDeviceFromPodio_: jest.fn(),
+  assignDeviceInPodio_: jest.fn(),
+  getAvailableLogisticsFromPodio_: jest.fn(),
+  assignLogisticsInPodio_: jest.fn(),
+  saveFileToDrive_: jest.fn(),
+  getRoleEmails_: jest.fn(),
 }), { virtual: true });
 
 
@@ -32,31 +32,31 @@ const APIs = require("../../src/backend/APIs");
 // This block runs before each test, placing our mocked database functions
 // into the global scope so the Controller can find them.
 beforeEach(() => {
-    // Reset mocks to ensure a clean state for every test.
-    jest.clearAllMocks();
+  // Reset mocks to ensure a clean state for every test.
+  jest.clearAllMocks();
 
-    // Manually attach the mocked file functions to the global object.
-    //Database
-    global.getAllRows_ = Database.getAllRows_;
-    global.getRowById_ = Database.getRowById_;
-    global.updateCell_ = Database.updateCell_;
-    global.appendRow_ = Database.appendRow_;
+  // Manually attach the mocked file functions to the global object.
+  //Database
+  global.getAllRows_ = Database.getAllRows_;
+  global.getRowById_ = Database.getRowById_;
+  global.updateCell_ = Database.updateCell_;
+  global.appendRow_ = Database.appendRow_;
 
-    //Database
-    global.sendEmail_ = APIs.sendEmail_;
-    global.saveFileToDrive_ = APIs.saveFileToDrive_;
-    global.createCalendarEvent_ = APIs.createCalendarEvent_;
-    global.getAvailableDeviceFromPodio_ = APIs.getAvailableDeviceFromPodio_;
-    global.assignDeviceInPodio_ = APIs.assignDeviceInPodio_;
-    global.getAvailableLogisticsFromPodio_ = APIs.getAvailableLogisticsFromPodio_;
-    global.assignLogisticsInPodio_ = APIs.assignLogisticsInPodio_;
-    global.saveFileToDrive_ = APIs.saveFileToDrive_;
-    global.getRoleEmails_ = APIs.getRoleEmails_;
+  //Database
+  global.sendEmail_ = APIs.sendEmail_;
+  global.saveFileToDrive_ = APIs.saveFileToDrive_;
+  global.createCalendarEvent_ = APIs.createCalendarEvent_;
+  global.getAvailableDeviceFromPodio_ = APIs.getAvailableDeviceFromPodio_;
+  global.assignDeviceInPodio_ = APIs.assignDeviceInPodio_;
+  global.getAvailableLogisticsFromPodio_ = APIs.getAvailableLogisticsFromPodio_;
+  global.assignLogisticsInPodio_ = APIs.assignLogisticsInPodio_;
+  global.saveFileToDrive_ = APIs.saveFileToDrive_;
+  global.getRoleEmails_ = APIs.getRoleEmails_;
 
-    // Mock global services used by the controller
-    global.Utilities = {
-        newBlob: jest.fn(bytes => ({ bytes })),
-    };
+  // Mock global services used by the controller
+  global.Utilities = {
+    newBlob: jest.fn(bytes => ({ bytes })),
+  };
 });
 
 // =========================================================================
@@ -64,69 +64,69 @@ beforeEach(() => {
 // =========================================================================
 describe('getOnboardingDetails', () => {
 
-    beforeEach(() => {
-        // Reset mocks before each test to ensure a clean state.
-        jest.clearAllMocks();
+  beforeEach(() => {
+    // Reset mocks before each test to ensure a clean state.
+    jest.clearAllMocks();
+  });
+
+  // --- GREEN TEST: Full Data Population ---
+  it('should call the database and assemble a complete case object', () => {
+    // ARRANGE:
+    // 1. Mock the raw case data returned by the database.
+    const rawCase = {
+      id: 'C-123',
+      checklist: '["T-01"]',
+      assigned_devices: '["D-01"]',
+      document_checklist: JSON.stringify({
+        "Bank Details": { "status": "submitted", "fileId": "file123" }
+      })
+    };
+    Database.getRowById_.mockReturnValue(rawCase);
+
+    // 2. Mock the related data returned by the database.
+    const mockTasks = [{ id: 'T-01', status: 'Pending' }];
+    const mockDevices = [{ id: 'D-01', type: 'Laptop' }];
+    Database.getAllRows_.mockImplementation(sheetName => {
+      if (sheetName === 'Tasks') return mockTasks;
+      if (sheetName === 'IT_Inventory_Example') return mockDevices;
+      return [];
     });
 
-    // --- GREEN TEST: Full Data Population ---
-    it('should call the database and assemble a complete case object', () => {
-        // ARRANGE:
-        // 1. Mock the raw case data returned by the database.
-        const rawCase = {
-            id: 'C-123',
-            checklist: '["T-01"]',
-            assigned_devices: '["D-01"]',
-            document_checklist: JSON.stringify({
-                "Bank Details": { "status": "submitted", "fileId": "file123" }
-            })
-        };
-        Database.getRowById_.mockReturnValue(rawCase);
+    // 3. Define the final, assembled object we expect.
+    const expectedDetails = {
+      id: 'C-123',
+      checklist: [{ id: 'T-01', status: 'Pending' }],
+      assigned_devices: [{ id: 'D-01', type: 'Laptop' }],
+      document_checklist: {
+        "Bank Details": {
+          "status": "submitted",
+          "fileId": "file123",
+          "fileUrl": "https://drive.google.com/file/d/file123"
+        }
+      }
+    };
 
-        // 2. Mock the related data returned by the database.
-        const mockTasks = [{ id: 'T-01', status: 'Pending' }];
-        const mockDevices = [{ id: 'D-01', type: 'Laptop' }];
-        Database.getAllRows_.mockImplementation(sheetName => {
-            if (sheetName === 'Tasks') return mockTasks;
-            if (sheetName === 'IT_Inventory_Example') return mockDevices;
-            return [];
-        });
+    // ACT
+    const result = Controller.getOnboardingDetails('C-123');
 
-        // 3. Define the final, assembled object we expect.
-        const expectedDetails = {
-            id: 'C-123',
-            checklist: [{ id: 'T-01', status: 'Pending' }],
-            assigned_devices: [{ id: 'D-01', type: 'Laptop' }],
-            document_checklist: {
-                "Bank Details": {
-                    "status": "submitted",
-                    "fileId": "file123",
-                    "fileUrl": "https://drive.google.com/file/d/file123"
-                }
-            }
-        };
+    // ASSERT
+    // Check that the controller correctly assembled the final object.
+    expect(result).toEqual(expectedDetails);
+    // Check that the correct database functions were called.
+    expect(Database.getRowById_).toHaveBeenCalledWith('OnboardingCases', 'C-123');
+  });
 
-        // ACT
-        const result = Controller.getOnboardingDetails('C-123');
+  // --- RED TEST: Case Not Found ---
+  it('should return null if the database returns null for the case', () => {
+    // ARRANGE: Mock the database to return null.
+    Database.getRowById_.mockReturnValue(null);
 
-        // ASSERT
-        // Check that the controller correctly assembled the final object.
-        expect(result).toEqual(expectedDetails);
-        // Check that the correct database functions were called.
-        expect(Database.getRowById_).toHaveBeenCalledWith('OnboardingCases', 'C-123');
-    });
+    // ACT
+    const result = Controller.getOnboardingDetails('C-999');
 
-    // --- RED TEST: Case Not Found ---
-    it('should return null if the database returns null for the case', () => {
-        // ARRANGE: Mock the database to return null.
-        Database.getRowById_.mockReturnValue(null);
-
-        // ACT
-        const result = Controller.getOnboardingDetails('C-999');
-
-        // ASSERT
-        expect(result).toBeNull();
-    });
+    // ASSERT
+    expect(result).toBeNull();
+  });
 });
 
 
@@ -134,22 +134,22 @@ describe('getOnboardingDetails', () => {
 // TEST SUITE: addCase
 // =========================================================================
 describe('addCase', () => {
-    it('should create a case with an initialized document checklist', () => {
-        // ARRANGE
-        const inputData = { firstName: 'Jane', lastName: 'Doe', privateEmail: 'jane@test.com', internStartingDate: '2025-01-01', office: 'Athens' };
+  it('should create a case with an initialized document checklist', () => {
+    // ARRANGE
+    const inputData = { firstName: 'Jane', lastName: 'Doe', privateEmail: 'jane@test.com', internStartingDate: '2025-01-01', office: 'Athens' };
 
-        // ACT
-        const result = Controller.addCase(inputData);
+    // ACT
+    const result = Controller.addCase(inputData);
 
-        // ASSERT
-        // Check that the checklist was created correctly before being passed to the database.
-        const checklist = JSON.parse(result.document_checklist);
-        expect(checklist['Bank Details']).toEqual({ status: 'missing', fileId: null });
-        expect(checklist['Learning Agreement']).toEqual({ status: 'missing', fileId: null });
+    // ASSERT
+    // Check that the checklist was created correctly before being passed to the database.
+    const checklist = JSON.parse(result.document_checklist);
+    expect(checklist['Bank Details']).toEqual({ status: 'missing', fileId: null });
+    expect(checklist['Learning Agreement']).toEqual({ status: 'missing', fileId: null });
 
-        // Check that the database was called with the correct final object.
-        expect(Database.appendRow_).toHaveBeenCalledWith('OnboardingCases', result);
-    });
+    // Check that the database was called with the correct final object.
+    expect(Database.appendRow_).toHaveBeenCalledWith('OnboardingCases', result);
+  });
 });
 
 
@@ -191,7 +191,7 @@ describe('submitDocumentForReview', () => {
     }).toThrow('Cannot submit "Bank Details"; status is "submitted_for_review".');
     expect(APIs.saveFileToDrive_).not.toHaveBeenCalled();
   });
-  
+
   // --- RED TEST: Case Not Found ---
   it('should throw an error if the case ID is not found', () => {
     // ARRANGE
@@ -209,32 +209,32 @@ describe('submitDocumentForReview', () => {
 // TEST SUITE: processNewOnboardingCase
 // =========================================================================
 describe('processNewOnboardingCase', () => {
-    it('should add a case to the database and then send a welcome email', () => {
-        // ARRANGE
-        const caseData = {
-            firstName: 'Jane',
-            lastName: 'Doe',
-            privateEmail: 'jane.doe@example.com',
-            internStartingDate: '2025-10-01',
-            office: 'Athens'
-        };
-        const expectedSubject = `Welcome Aboard, ${caseData.firstName}!`;
-        const expectedBody = `Hi ${caseData.firstName},\n\nWelcome to the team! We're excited for you to start on ${caseData.internStartingDate}.`;
+  it('should add a case to the database and then send a welcome email', () => {
+    // ARRANGE
+    const caseData = {
+      firstName: 'Jane',
+      lastName: 'Doe',
+      privateEmail: 'jane.doe@example.com',
+      internStartingDate: '2025-10-01',
+      office: 'Athens'
+    };
+    const expectedSubject = `Welcome Aboard, ${caseData.firstName}!`;
+    const expectedBody = `Hi ${caseData.firstName},\n\nWelcome to the team! We're excited for you to start on ${caseData.internStartingDate}.`;
 
-        // ACT: Call the high-level business logic function.
-        const newCase = Controller.processNewOnboardingCase(caseData);
+    // ACT: Call the high-level business logic function.
+    const newCase = Controller.processNewOnboardingCase(caseData);
 
-        // ASSERT:
-        // 1. Verify that the controller prepared the case data correctly.
-        expect(newCase.full_name).toBe('Jane Doe');
+    // ASSERT:
+    // 1. Verify that the controller prepared the case data correctly.
+    expect(newCase.full_name).toBe('Jane Doe');
 
-        // 2. Verify that the database was called with this new case data.
-        expect(Database.appendRow_).toHaveBeenCalledWith('OnboardingCases', newCase);
+    // 2. Verify that the database was called with this new case data.
+    expect(Database.appendRow_).toHaveBeenCalledWith('OnboardingCases', newCase);
 
-        // 3. Verify that the APIs module was called to send the email.
-        expect(APIs.sendEmail_).toHaveBeenCalledTimes(1);
-        expect(APIs.sendEmail_).toHaveBeenCalledWith(newCase.private_email, expectedSubject, expectedBody);
-    });
+    // 3. Verify that the APIs module was called to send the email.
+    expect(APIs.sendEmail_).toHaveBeenCalledTimes(1);
+    expect(APIs.sendEmail_).toHaveBeenCalledWith(newCase.private_email, expectedSubject, expectedBody, null);
+  });
 });
 
 // =========================================================================
@@ -242,27 +242,27 @@ describe('processNewOnboardingCase', () => {
 // =========================================================================
 describe('checkInventory', () => {
 
-    // --- GREEN TEST: Successful Read ---
-    it('should call the database and return a list of all inventory items', () => {
-        // ARRANGE
-        const mockInventory = [
-            { id: 'D-01', type: 'Laptop', status: 'Available' },
-            { id: 'D-02', type: 'Monitor', status: 'In Use' },
-        ];
-        // Mock the database function to return our sample data.
-        Database.getAllRows_.mockReturnValue(mockInventory);
+  // --- GREEN TEST: Successful Read ---
+  it('should call the database and return a list of all inventory items', () => {
+    // ARRANGE
+    const mockInventory = [
+      { id: 'D-01', type: 'Laptop', status: 'Available' },
+      { id: 'D-02', type: 'Monitor', status: 'In Use' },
+    ];
+    // Mock the database function to return our sample data.
+    Database.getAllRows_.mockReturnValue(mockInventory);
 
-        // ACT
-        const result = Controller.checkInventory();
+    // ACT
+    const result = Controller.checkInventory();
 
-        // ASSERT
-        // 1. Check that the result is the data we mocked.
-        expect(result).toEqual(mockInventory);
+    // ASSERT
+    // 1. Check that the result is the data we mocked.
+    expect(result).toEqual(mockInventory);
 
-        // 2. Check that the correct database function was called with the correct sheet name.
-        expect(Database.getAllRows_).toHaveBeenCalledWith('IT_Inventory_Example');
-        expect(Database.getAllRows_).toHaveBeenCalledTimes(1);
-    });
+    // 2. Check that the correct database function was called with the correct sheet name.
+    expect(Database.getAllRows_).toHaveBeenCalledWith('IT_Inventory_Example');
+    expect(Database.getAllRows_).toHaveBeenCalledTimes(1);
+  });
 });
 
 // =========================================================================
@@ -273,7 +273,7 @@ describe('addTask', () => {
 
   beforeEach(() => {
     // Spy on the controller's own updateCaseField function
-    updateCaseFieldSpy = jest.spyOn(Controller, 'updateCaseField').mockImplementation(() => {});
+    updateCaseFieldSpy = jest.spyOn(Controller, 'updateCaseField').mockImplementation(() => { });
   });
 
   afterEach(() => {
@@ -305,7 +305,7 @@ describe('addTask', () => {
     // 3. Verify the notification APIs were called.
     expect(APIs.createCalendarEvent_).toHaveBeenCalledTimes(1);
     expect(APIs.sendEmail_).toHaveBeenCalledTimes(1);
-    
+
     // 4. Verify a complete task object was returned.
     expect(result.id).toMatch(/^T-\d+$/);
   });
@@ -353,36 +353,36 @@ describe('addTask', () => {
 // TEST SUITE: checkAndAssignInventory
 // =========================================================================
 describe('checkAndAssignInventory', () => {
-    let addTaskSpy, updateCaseFieldSpy;
+  let addTaskSpy, updateCaseFieldSpy;
 
-    beforeEach(() => {
-        // Spy on the controller functions that this test calls
-        addTaskSpy = jest.spyOn(Controller, 'addTask').mockImplementation(() => {});
-        updateCaseFieldSpy = jest.spyOn(Controller, 'updateCaseField').mockImplementation(() => {});
-    });
+  beforeEach(() => {
+    // Spy on the controller functions that this test calls
+    addTaskSpy = jest.spyOn(Controller, 'addTask').mockImplementation(() => { });
+    updateCaseFieldSpy = jest.spyOn(Controller, 'updateCaseField').mockImplementation(() => { });
+  });
 
-    afterEach(() => {
-        addTaskSpy.mockRestore();
-        updateCaseFieldSpy.mockRestore();
-    });
+  afterEach(() => {
+    addTaskSpy.mockRestore();
+    updateCaseFieldSpy.mockRestore();
+  });
 
-    it('should create an IT task when equipment is missing', () => {
-        // ARRANGE
-        const mockCase = { id: 'C-123', full_name: 'Jane Doe', location: 'Athens', intern_starting_date: '2025-12-01' };
-        Database.getRowById_.mockReturnValue(mockCase);
-        APIs.getAvailableDeviceFromPodio_.mockReturnValue(null);
-        APIs.getAvailableLogisticsFromPodio_.mockReturnValue({ id: 'podio_key_789' });
+  it('should create an IT task when equipment is missing', () => {
+    // ARRANGE
+    const mockCase = { id: 'C-123', full_name: 'Jane Doe', location: 'Athens', intern_starting_date: '2025-12-01' };
+    Database.getRowById_.mockReturnValue(mockCase);
+    APIs.getAvailableDeviceFromPodio_.mockReturnValue(null);
+    APIs.getAvailableLogisticsFromPodio_.mockReturnValue({ id: 'podio_key_789' });
 
-        // ACT
-        Controller.checkAndAssignInventory('C-123');
+    // ACT
+    Controller.checkAndAssignInventory('C-123');
 
-        // ASSERT
-        expect(addTaskSpy).toHaveBeenCalledTimes(1);
-        // FIX: Verify addTask was called with the caseId.
-        expect(addTaskSpy).toHaveBeenCalledWith('C-123', expect.objectContaining({
-            owner: 'IT Admin'
-        }));
-    });
+    // ASSERT
+    expect(addTaskSpy).toHaveBeenCalledTimes(1);
+    // FIX: Verify addTask was called with the caseId.
+    expect(addTaskSpy).toHaveBeenCalledWith('C-123', expect.objectContaining({
+      owner: 'IT Admin'
+    }));
+  });
 });
 
 // =========================================================================
@@ -393,12 +393,30 @@ describe('handleDocumentUpload', () => {
 
   beforeEach(() => {
     // Spy on the controller's own public methods for this integration test.
-    submitSpy = jest.spyOn(Controller, 'submitDocumentForReview').mockImplementation(() => {});
-    addTaskSpy = jest.spyOn(Controller, 'addTask').mockImplementation(() => {});
+    submitSpy = jest.spyOn(Controller, 'submitDocumentForReview').mockImplementation(() => { });
+    addTaskSpy = jest.spyOn(Controller, 'addTask').mockImplementation(() => { });
+    Database.getRowById_.mockReturnValue({ id: 'C-123', full_name: 'Jane Doe' });
   });
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  // --- GREEN TEST: For Volunteer Agreement ---
+  it('should create a review task for the Greek Admin when the agreement is submitted', () => {
+    // ARRANGE
+    const newFileId = 'agreement_file_id_456';
+    submitSpy.mockReturnValue(newFileId);
+
+    // ACT
+    Controller.handleDocumentUpload('C-123', 'Signed Volunteer Agreement', { mimeType: 'application/pdf' });
+
+    // ASSERT
+    expect(submitSpy).toHaveBeenCalledTimes(1);
+    expect(addTaskSpy).toHaveBeenCalledTimes(1);
+    expect(addTaskSpy).toHaveBeenCalledWith('C-123', expect.objectContaining({
+      owner: 'Greek Admin' // Verify the correct owner is assigned
+    }));
   });
 
   // --- GREEN TEST ---
@@ -430,7 +448,7 @@ describe('handleDocumentUpload', () => {
     expect(() => {
       Controller.handleDocumentUpload('C-123', 'Bank Details', fileObject);
     }).toThrow('Security check failed: Only PDF files are allowed.');
-    
+
     // Ensure no follow-up actions were taken
     expect(submitSpy).not.toHaveBeenCalled();
     expect(addTaskSpy).not.toHaveBeenCalled();
