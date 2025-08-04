@@ -309,8 +309,8 @@ describe('Controller', () => {
     });
   });
 
-  // --- Test Suite for updateOnboardingStatus_ ---
-  describe('updateOnboardingStatus_', () => {
+  // --- Test Suite for updateOnboardingStatus ---
+  describe('updateOnboardingStatus', () => {
     beforeEach(() => {
       Database.updateCell_.mockReturnValue(true);
       Database.getAllRows_.mockReturnValue([]);
@@ -323,7 +323,7 @@ describe('Controller', () => {
       APIs.getAvailableDeviceFromPodio_.mockReturnValue(null); // Force IT task creation
       APIs.getAvailableLogisticsFromPodio_.mockReturnValue(null); // Force logistics task creation
 
-      Controller.updateOnboardingStatus_('C1', 'Arrival Prep');
+      Controller.updateOnboardingStatus('C1', 'Arrival Prep');
 
       // This test now passes because the mock case has the required data.
       expect(APIs.getAvailableDeviceFromPodio_).toHaveBeenCalled();
@@ -353,7 +353,7 @@ describe('Controller', () => {
 
       Database.getAllRows_.mockReturnValue([welcomeTask]);
 
-      Controller.updateOnboardingStatus_('C1', 'In Training');
+      Controller.updateOnboardingStatus('C1', 'In Training');
 
       // The assertion remains the same, but the test will no longer crash.
       expect(Database.appendRow_).toHaveBeenCalledWith('Tasks', expect.objectContaining({
