@@ -4,125 +4,218 @@
  * for the frontend (WebApp.gs) or triggers (Code.gs).
  */
 
-// Documents the intern must upload BEFORE the agreement is generated.
-const PRE_AGREEMENT_DOCUMENTS = ["Bank Details", "Learning Agreement"];
+// region Imports
+import {
+    saveFileToDrive_,
+    createCalendarEvent_,
+    getRoleEmails_,
+    getAvailableDeviceFromPodio_,
+    assignDeviceInPodio_,
+    getAssignedLogisticsFromPodio_,
+    getAssignedDevicesFromPodio_,
+    getAvailableLogisticsFromPodio_,
+    assignLogisticsInPodio_,
+    generateDocFromTemplate_,
+    sendEmailFromTemplate_,
+    setUpAccessToFile_,
+} from './APIs';
 
-// Documents that are handled after the initial set is complete.
-const POST_AGREEMENT_DOCUMENTS = ["Signed Volunteer Agreement"];
+import {
+    getAllRows_,
+    getRowById_,
+    updateCell_,
+    appendRow_,
+} from './Database';
+// endregion
 
-const TEST_EMAIL = "pedroaasanchez@gmail.com";
+// region Constants
+const SHEET_NAMES = {
+    CASES: 'OnboardingCases',
+    TASKS: 'Tasks',
+};
+
+const DOCUMENT_TYPES = {
+    PRE_AGREEMENT: ['Bank Details', 'Learning Agreement'],
+    POST_AGREEMENT: ['Signed Volunteer Agreement'],
+};
+
+const TEST_EMAIL = 'pedroaasanchez@gmail.com'; // For development
+
+// !!!!!!!! THIS NEEDS TO BE REPLACED BY ACTUAL GOOGLE GROUPS EMAIL ADDRESSES FOR PRODUCTION !!!!!!!!!
+//  Central map for all role-based group emails
+const GROUP_EMAIL_MAP = {
+    PAYROLL: TEST_EMAIL, //'payroll-team@example.org',
+    IT_ADMIN: TEST_EMAIL, //'it-support@example.org',
+    BERLIN_ADMIN: TEST_EMAIL, //'berlin-admin@example.org',
+    GREECE_ADMIN: TEST_EMAIL, //'greece-admin@example.org',
+    getSupervisorGroup: (office) => {
+        if (!office) return null;
+        return TEST_EMAIL; //`supervisors-${office.toLowerCase()}@example.org`;
+    },
+};
+
+const ONBOARDING_STATUS = {
+    INITIATED: 'Initiated',
+    ARRIVAL_PREP: 'Arrival Prep',
+    WAITING_ARRIVAL: 'Waiting Arrival',
+    IN_TRAINING: 'In Training',
+    COMPLETE: 'Complete',
+    ON_HOLD: 'On Hold',
+    CANCELLED: 'Cancelled',
+    ARCHIVED: 'Archived'
+}
+
+const TASK_STATUS = {
+    PENDING: 'Pending',
+    DONE: 'Done'
+}
+
+const DOCUMENT_STATUS = {
+    MISSING: 'missing',
+    SUBMITTED: 'submitted_for_review',
+    REJECTED: 'rejected',
+    APPROVED: 'approved',
+    PENDING_SIGNATURE: 'pending_signature'
+}
+// endregion
+
+// region Private Helpers
+/**
+ * Safely parses a JSON string, returning a default value on failure.
+ * @private
+ * @param {string} jsonString The string to parse.
+ * @param {any} [defaultValue=[]] The value to return if parsing fails.
+ * @returns {any} The parsed object or the default value.
+ */
+const _safeJsonParse = (jsonString, defaultValue = []) => {
+    try {
+        // Ensure the input is a string and not empty/null before parsing.
+        if (typeof jsonString === 'string' && jsonString.length > 2) {
+            return JSON.parse(jsonString);
+        }
+    } catch (e) {
+        console.error(`JSON parse error for string "${jsonString}": ${e}. Returning default value.`);
+    }
+    return defaultValue;
+};
 
 /**
- * [PUBLIC] Gets a simple list of all onboarding cases.
- * @returns {Array<Object>} A cleaned array of onboarding case objects.
+ * Converts a date object to an ISO string if it's a valid Date.
+ * @private
+ * @param {any} dateValue The value to process.
+ * @returns {string | any} The ISO string or the original value.
+ */
+const _sanitizeDate = (dateValue) => {
+    if (dateValue instanceof Date) {
+        return dateValue.toISOString();
+    }
+    return dateValue;
+};
+
+/**
+ * Calculates a date N business days from a given start date.
+ * @private
+ * @param {number} n The number of business days to add.
+ * @param {Date} [startDate=new Date()] The date to start from.
+ * @returns {Date} The calculated future date.
+ */
+const _getNBusinessDaysFrom = (n, startDate = new Date()) => {
+    const date = new Date(startDate.getTime());
+    let addedDays = 0;
+    while (addedDays < n) {
+        date.setDate(date.getDate() + 1);
+        const dayOfWeek = date.getDay(); // Sunday = 0, Saturday = 6
+        if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+            addedDays++;
+        }
+    }
+    return date;
+};
+// endregion
+
+// region Public Functions
+
+/**
+ * Gets a simple list of all onboarding cases.
+ * @returns {Object[]} A cleaned array of onboarding case objects.
  */
 export function getOnboardings() {
     try {
-        const allCases = getAllRows_('OnboardingCases');
-
-        const sanitizedCases = allCases.map(caseObject => {
-            if (caseObject.intern_starting_date instanceof Date) {
-                caseObject.intern_starting_date = caseObject.intern_starting_date.toISOString();
-            }
-            return caseObject;
-        });
-
-        return sanitizedCases;
-
+        const allCases = getAllRows_(SHEET_NAMES.CASES);
+        // Sanitize dates for all cases
+        return allCases.map(c => ({
+            ...c,
+            intern_starting_date: _sanitizeDate(c.intern_starting_date),
+        }));
     } catch (e) {
-        console.error(`Error in getOnboardings: ${e.message}`);
+        /** @type {Error|import('gaxios').GaxiosError} */
+        const error = e;
+        console.error(`Error in getOnboardings: ${error.message}`);
         return [];
     }
 }
 
 /**
- * [PUBLIC] Fetches and assembles the complete details for a single onboarding case.
- * @param {String} caseId The ID of the case to find.
+ * Fetches and assembles the complete details for a single onboarding case.
+ * @param {string} caseId The ID of the case to find.
  * @returns {Object|null} A fully populated object for the onboarding case.
  */
 export function getOnboardingDetails(caseId) {
     try {
-        const caseDetails = getRowById_('OnboardingCases', caseId);
-        console.log(`Retrieved following data for case ID ${caseId}: ${JSON.stringify(caseDetails)}`);
+        const caseDetails = getRowById_(SHEET_NAMES.CASES, caseId);
         if (!caseDetails) return null;
 
-        // Removes Date Object from starting date
-        if (caseDetails.intern_starting_date instanceof Date) {
-            caseDetails.intern_starting_date = caseDetails.intern_starting_date.toISOString();
-        }
+        caseDetails.intern_starting_date = _sanitizeDate(caseDetails.intern_starting_date);
 
-        // Populate the checklist with full task objects.
-        if (caseDetails.checklist && caseDetails.checklist.length > 2) {
-            const taskIds = JSON.parse(caseDetails.checklist);
-            const allTasks = getAllRows_('Tasks');
-
-            let populatedTasks = allTasks.filter(task => taskIds.includes(task.id));
-
-            populatedTasks = populatedTasks.map(task => {
-                if (task.due_date instanceof Date) {
-                    task.due_date = task.due_date.toISOString();
-                }
-                return task;
-            });
-            caseDetails.checklist = populatedTasks;
+        // Populate checklist with full task objects
+        const taskIds = _safeJsonParse(caseDetails.checklist);
+        if (taskIds.length > 0) {
+            const allTasks = getAllRows_(SHEET_NAMES.TASKS);
+            const populatedTasks = allTasks.filter(task => taskIds.includes(task.id));
+            caseDetails.checklist = populatedTasks.map(t => ({ ...t, due_date: _sanitizeDate(t.due_date) }));
         } else {
             caseDetails.checklist = [];
         }
 
-        // Populate assigned devices with full device objects.
-        if (caseDetails.assigned_devices && caseDetails.assigned_devices.length > 2) {
-            const deviceIds = JSON.parse(caseDetails.assigned_devices);
-            const allDevices = getAllRows_('IT_Inventory_Example');
-            caseDetails.assigned_devices = allDevices.filter(device => deviceIds.includes(device.id));
+        // Populate assigned devices
+        if (caseDetails.organization_email) {
+            const assignedDevices = getAssignedDevicesFromPodio_(caseDetails.organization_email) || [];
+            const assignedLogistics = getAssignedLogisticsFromPodio_(caseDetails.organization_email) || [];
+            caseDetails.assigned_items = [...assignedDevices, ...assignedLogistics];
         } else {
-            caseDetails.assigned_devices = [];
+            caseDetails.assigned_items = [];
         }
 
-        // Parses the checklist object and builds URLs from file IDs.
-        if (caseDetails.document_checklist && caseDetails.document_checklist.length > 2) {
-            const checklist = JSON.parse(caseDetails.document_checklist);
-            // Loop through each required document (e.g., "Bank Details") in the checklist.
-            for (const docName in checklist) {
-                const docInfo = checklist[docName];
-                if (docInfo.fileId) {
-                    // If a fileId exists, convert it to a full URL.
-                    docInfo.fileUrl = `https://drive.google.com/file/d/${docInfo.fileId}`;
-                } else {
-                    docInfo.fileUrl = null;
-                }
-            }
-            caseDetails.document_checklist = checklist;
-        } else {
-            caseDetails.document_checklist = {};
+        // Populate document checklist with file URLs
+        const docChecklist = _safeJsonParse(caseDetails.document_checklist, {});
+        for (const docName in docChecklist) {
+            const docInfo = docChecklist[docName];
+            docInfo.fileUrl = docInfo.fileId ? `https://drive.google.com/file/d/${docInfo.fileId}` : null;
         }
+        caseDetails.document_checklist = docChecklist;
 
-        console.log(`returning case object: ${JSON.stringify(caseDetails)}`);
         return caseDetails;
     } catch (e) {
-        console.error(`Error in getOnboardingDetails for caseId ${caseId}: ${e.message}`);
+        /** @type {Error|import('gaxios').GaxiosError} */
+        const error = e;
+        console.error(`Error in getOnboardingDetails for caseId ${caseId}: ${error.message}`);
         return null;
     }
 }
 
 /**
- * [PUBLIC] Fetches inventory. This is the place to decide whether to use a local sheet or an external API.
- * @returns {Array<Object>} An array of inventory items.
- */
-export function getPodioInventory() {
-    // For now, it gets data from the local sheet. In the future, you can swap this
-    // line with a call to your `APIs.gs` file without changing any other code.
-    return getAllRows_('IT_Inventory_Example');
-}
-
-/**
- * [PUBLIC] Updates the status of a task.
+ * Updates the status of a single task.
+ * @param {string} taskId The ID of the task.
+ * @param {string} newStatus The new status.
+ * @returns {boolean} True on success.
  */
 export function updateTaskStatus(taskId, newStatus) {
-    return updateCell_('Tasks', taskId, 'status', newStatus);
+    return updateCell_(SHEET_NAMES.TASKS, taskId, 'status', newStatus);
 }
 
 /**
- * [PUBLIC] Adds a new case after validating and preparing the data.
+ * Adds a new case after validating and preparing the data.
+ * @param {Object} caseData The raw data for the new case.
  * @returns {Object} The full case object that was created.
  */
 export function addCase(caseData) {
@@ -137,9 +230,13 @@ export function addCase(caseData) {
         if (!value) throw new Error(`Mandatory field "${field}" is missing.`);
     }
 
+    const firstName = caseData.firstName.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const lastName = caseData.lastName.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const organizationEmail = `${firstName}.${lastName}@example.org`; // Your domain here
+
     const documentChecklist = {};
-    PRE_AGREEMENT_DOCUMENTS.forEach(docName => {
-        documentChecklist[docName] = { status: "missing", fileId: null };
+    DOCUMENT_TYPES.PRE_AGREEMENT.forEach(docName => {
+        documentChecklist[docName] = { status: DOCUMENT_STATUS.MISSING, fileId: null };
     });
 
     const newCase = {
@@ -148,166 +245,172 @@ export function addCase(caseData) {
         last_name: caseData.lastName,
         full_name: `${caseData.firstName} ${caseData.lastName}`,
         private_email: caseData.privateEmail,
-        iban: caseData.iban || '',
-        status: 'In Vorbereitung',
+        organization_email: organizationEmail,
+        status: ONBOARDING_STATUS.INITIATED,
         intern_starting_date: caseData.internStartingDate,
         supervisor: caseData.supervisor || '',
         checklist: '[]',
         assigned_devices: '[]',
         notes: caseData.notes || '',
-        uploaded_documents: '[]',
         document_checklist: JSON.stringify(documentChecklist),
-        office: caseData.office
+        office: caseData.office,
     };
 
-    appendRow_('OnboardingCases', newCase);
+    appendRow_(SHEET_NAMES.CASES, newCase);
     return newCase;
 }
 
 /**
- * [PUBLIC] Saves a file to Drive and updates the case checklist.
+ * Saves a file to Drive and updates the case's document checklist.
  * @param {string} caseId The ID of the case.
  * @param {string} documentName The type of document being submitted.
- * @param {Object} fileObject A simple object with file data from the client.
- * @returns {string} The ID of the newly created file.
+ * @param {Object} fileObject A simple object with file data from the client {bytes, mimeType, name}.
+ * @returns {string|null} The ID of the newly created file, or null on failure.
  */
 export function submitDocumentForReview(caseId, documentName, fileObject) {
-    const targetCase = getRowById_('OnboardingCases', caseId);
+    const targetCase = getRowById_(SHEET_NAMES.CASES, caseId);
     if (!targetCase) throw new Error(`Case with ID "${caseId}" not found.`);
 
-    const checklist = JSON.parse(targetCase.document_checklist || '{}');
+    const checklist = _safeJsonParse(targetCase.document_checklist, {});
     const documentState = checklist[documentName];
-    if (!documentState) throw new Error(`"${documentName}" is not a required document.`);
-    if (['submitted_for_review', 'approved'].includes(documentState.status)) {
-        throw new Error(`Cannot submit "${documentName}"; status is "${documentState.status}".`);
+    if (!documentState) throw new Error(`"${documentName}" is not a required document for this case.`);
+    if ([DOCUMENT_STATUS.SUBMITTED, DOCUMENT_STATUS.APPROVED].includes(documentState.status)) {
+        throw new Error(`Cannot submit "${documentName}"; current status is "${documentState.status}".`);
     }
 
-    // 1. Save the file to Drive and get its ID.
     const fileBlob = Utilities.newBlob(fileObject.bytes, fileObject.mimeType, fileObject.name);
     const newFileId = saveFileToDrive_(caseId, fileBlob);
     if (!newFileId) throw new Error("Failed to save file to Drive.");
 
-    // 2. Prepare and write the updated checklist to the database.
-    documentState.status = 'submitted_for_review';
+    documentState.status = DOCUMENT_STATUS.SUBMITTED;
     documentState.fileId = newFileId;
     const updatedChecklistJson = JSON.stringify(checklist);
-    updateCell_('OnboardingCases', caseId, 'document_checklist', updatedChecklistJson);
+    updateCell_(SHEET_NAMES.CASES, caseId, 'document_checklist', updatedChecklistJson);
 
-    return newFileId; // Return the new ID for use in other functions.
+    return newFileId;
 }
 
-// A simple map to look up user emails. In a real app, this might come from another sheet or the Directory API.
-export const OWNER_EMAIL_MAP = {
-    'Max Mustermann': 'max.mustermann@example.com',
-    'Erika Musterfrau': 'erika.musterfrau@example.com',
-    'IT Admin': 'it.admin@example.com'
-};
-
 /**
- * [PUBLIC] Adds a new task, creates a calendar event, and sends a notification.
- * This function is now the central point for all task-based notifications.
+ * Adds a new task, creates a calendar event, and sends a notification.
+ * @param {string} caseId The ID of the case this task belongs to.
+ * @param {Object} taskData The data for the new task.
+ * @returns {Object} The newly created task object.
  */
 export function addTask(caseId, taskData) {
-    // 1. Validate mandatory fields.
     const mandatoryFields = { title: taskData.title, owner: taskData.owner, dueDate: taskData.dueDate };
     for (const [field, value] of Object.entries(mandatoryFields)) {
-        if (!value) throw new Error(`Mandatory field "${field}" is missing.`);
+        if (!value) throw new Error(`Mandatory field for addTask: "${field}" is missing.`);
     }
 
-    // 2. Prepare the task object and save it to the database.
     const newTask = {
         id: `T-${Date.now()}`,
         case_id: caseId,
         title: taskData.title,
         owner: taskData.owner,
         due_date: new Date(taskData.dueDate),
-        status: 'Pending'
+        status: TASK_STATUS.PENDING,
     };
-    appendRow_('Tasks', newTask);
+    appendRow_(SHEET_NAMES.TASKS, newTask);
 
-    // Update the 'checklist' field in the 'OnboardingCases' sheet with the new task's ID.
-    this.updateCaseField(caseId, 'checklist', newTask.id);
+    updateCaseField(caseId, 'checklist', newTask.id);
 
-    // 3. Trigger API calls for notification.
-    //TODO replace with role based email:
-    // const ownerEmail = getRoleEmails_(taskData.owner)[0] || OWNER_EMAIL_MAP[taskData.owner];
-    const ownerEmail = TEST_EMAIL;
-    if (ownerEmail) {
-        createCalendarEvent_(ownerEmail, newTask.title, newTask.due_date);
-
-        const subject = `New Task Assigned: ${newTask.title}`;
-        const body = `Hello,\n\nA new task has been assigned to you:\n\nTask: ${newTask.title}\nDue Date: ${newTask.due_date.toLocaleDateString('de-DE')}\n\n${taskData.body || ''}`;
-        sendEmail_(ownerEmail, subject, body, null);
+    const targetCase = getRowById_(SHEET_NAMES.CASES, caseId);
+    let recipientGroup = null;
+    if (taskData.owner === 'IT Admin') {
+        recipientGroup = GROUP_EMAIL_MAP.IT_ADMIN;
+    } else if (taskData.owner === 'Berlin Admin') {
+        recipientGroup = GROUP_EMAIL_MAP.IT_ADMIN;
+    } else if (taskData.owner === 'Greece Admin') {
+        recipientGroup = GROUP_EMAIL_MAP.IT_ADMIN;
+    } else {
+        recipientGroup = GROUP_EMAIL_MAP.getSupervisorGroup(targetCase.office);
     }
 
-    return newTask;
+    if (recipientGroup) {
+        createCalendarEvent_(recipientGroup, newTask.title, newTask.due_date);
+
+        const placeholders = {
+            '{{TASK_TITLE}}': newTask.title,
+            '{{CASE_ID}}': caseId,
+            '{{TASK_OWNER}}': taskData.owner,
+            '{{DUE_DATE}}': newTask.due_date.toLocaleDateString('de-DE'),
+        };
+
+        sendEmailFromTemplate_(
+            recipientGroup,
+            'new-task-notification',
+            placeholders
+        );
+
+    } else {
+        console.warn(`Could not determine recipient group for task owner: "${taskData.owner}"`);
+    }
 }
 
 /**
-* [PUBLIC] High-level function to process a new onboarding case from a form.
-* This is the main entry point for the process.
-*/
+ * High-level function to process a new onboarding case from a form submission.
+ * @param {Object} caseData The data object from the form.
+ * @returns {Object} The created case object.
+ */
 export function processNewOnboardingCase(caseData) {
-    // First, call the existing addCase logic to create the case object.
     const newCase = addCase(caseData);
 
-    const subject = `Welcome Aboard, ${newCase.first_name}!`;
-    const body = `Hi ${newCase.first_name},\n\nWelcome to the team! We're excited for you to start on ${newCase.intern_starting_date}.`;
+    // Prepare the data for the email template.
+    const placeholders = {
+        '{{FULL_NAME}}': newCase.full_name,
+        '{{START_DATE}}': new Date(newCase.intern_starting_date).toLocaleDateString('de-DE'),
+        '{{OFFICE}}': newCase.office,
+        '{{SUPERVISOR}}': newCase.supervisor,
+    };
 
-    sendEmail_(newCase.private_email, subject, body, null);
+    // Send the welcome email using the "intern_welcome" template.
+    sendEmailFromTemplate_(
+        newCase.private_email,
+        'intern_welcome',
+        placeholders
+    );
+
+    const taskData = {
+        title: 'Set up accounts',
+        owner: 'IT Admin',
+        due_date: _getNBusinessDaysFrom(10)
+    };
+
+    addTask(newCase.id, taskData);
+
+
 
     return newCase;
 }
 
 /**
- * [PUBLIC] Checks the inventory for all items.
- * This is the designated function to later be switched to a Podio API call.
- * @returns {Array<Object>} A list of all inventory items.
- */
-export function checkInventory() {
-    return getAllRows_('IT_Inventory_Example');
-}
-
-/**
- * [PUBLIC] Updates a field for a specific onboarding case.
- * Intelligently replaces string values or appends to array values.
+ * Updates a field for a specific onboarding case.
  * @param {string} caseId The ID of the case to update.
- * @param {string} fieldName The header name of the field to update (e.g., 'assigned_devices').
+ * @param {string} fieldName The header name of the field to update.
  * @param {any} newValue The new value to add or update.
  * @returns {boolean} True if the update was successful.
  */
 export function updateCaseField(caseId, fieldName, newValue) {
-    const arrayFields = ['checklist', 'assigned_devices']; // Note: 'uploaded_documents' is handled by addDocument
-
+    const arrayFields = ['checklist', 'assigned_devices'];
     if (arrayFields.includes(fieldName)) {
-        // APPEND LOGIC for array-type fields
-        const targetCase = getRowById_('OnboardingCases', caseId);
+        const targetCase = getRowById_(SHEET_NAMES.CASES, caseId);
         if (!targetCase) return false;
-
-        let items = [];
-        const existingData = targetCase[fieldName];
-        if (existingData && existingData.length > 2) {
-            items = JSON.parse(existingData);
-        }
+        const items = _safeJsonParse(targetCase[fieldName]);
         items.push(newValue);
-        const updatedJson = JSON.stringify(items);
-        return updateCell_('OnboardingCases', caseId, fieldName, updatedJson);
-    } else {
-        // REPLACE LOGIC for all other field types
-        return updateCell_('OnboardingCases', caseId, fieldName, newValue);
+        return updateCell_(SHEET_NAMES.CASES, caseId, fieldName, JSON.stringify(items));
     }
+    return updateCell_(SHEET_NAMES.CASES, caseId, fieldName, newValue);
 }
 
 /**
- * [PUBLIC] Updates multiple fields for a case in a single operation.
+ * Updates multiple fields for a case in a single operation.
  * @param {string} caseId The ID of the case.
- * @param {Array<Object>} updates An array of update objects, e.g., [{fieldName: 'status', newValue: 'Active'}]
+ * @param {Object[]} updates An array of update objects, e.g., [{fieldName: 'status', newValue: 'Active'}]
  */
 export function updateMultipleCaseFields(caseId, updates) {
     try {
         updates.forEach(update => {
-            let success = updateCaseField(caseId, update.fieldName, update.newValue);
-            if (!success) {
+            if (!updateCaseField(caseId, update.fieldName, update.newValue)) {
                 throw new Error(`Field ${update.fieldName} could not be updated!`);
             }
         });
@@ -318,49 +421,46 @@ export function updateMultipleCaseFields(caseId, updates) {
 }
 
 /**
- * [PUBLIC] Checks inventory, assigns items, and creates tasks for missing items.
+ * Checks inventory, assigns items, and creates tasks for missing items.
+ * @param {string} caseId The ID of the case to process.
+ * @returns {Object} An object indicating which tasks were created.
  */
 export function checkAndAssignInventory(caseId) {
-    const caseDetails = getRowById_('OnboardingCases', caseId);
-    if (!caseDetails) {
-        throw new Error(`Case with ID "${caseId}" not found.`);
-    }
+    const caseDetails = getRowById_(SHEET_NAMES.CASES, caseId);
+    if (!caseDetails) throw new Error(`Case with ID "${caseId}" not found.`);
 
-    const internName = caseDetails.full_name;
-    const location = caseDetails.location;
+    const { full_name: internName, office: location, intern_starting_date } = caseDetails;
     const actionsTaken = { itTaskCreated: false, logisticsTaskCreated: false };
 
-    // --- 1. Check IT Inventory ---
+    // Check IT Inventory
     const availableLaptop = getAvailableDeviceFromPodio_('Laptop', location);
     const availablePhone = getAvailableDeviceFromPodio_('Phone', location);
 
     if (availableLaptop && availablePhone) {
-        assignDeviceInPodio_(availableLaptop.id, internName);
-        assignDeviceInPodio_(availablePhone.id, internName);
-        this.updateCaseField(caseId, 'assigned_devices', availableLaptop.id);
-        this.updateCaseField(caseId, 'assigned_devices', availablePhone.id);
+        // Assign in Podio using the unique organization email.
+        assignDeviceInPodio_(availableLaptop.id, internEmail);
+        assignDeviceInPodio_(availablePhone.id, internEmail);
     } else {
         const missingItems = [];
         if (!availableLaptop) missingItems.push('Laptop');
         if (!availablePhone) missingItems.push('Phone');
-        this.addTask(caseId, {
+        addTask(caseId, {
             title: `Missing IT equipment for ${internName}: ${missingItems.join(', ')}`,
             owner: 'IT Admin',
-            dueDate: caseDetails.intern_starting_date,
+            dueDate: intern_starting_date,
         });
         actionsTaken.itTaskCreated = true;
     }
 
-    // --- 2. Check Logistics Inventory ---
+    // Check Logistics Inventory
     const availableKeys = getAvailableLogisticsFromPodio_('Keys', location);
-
     if (availableKeys) {
-        assignLogisticsInPodio_(availableKeys.id, internName);
+        assignLogisticsInPodio_(availableKeys.id, internEmail);
     } else {
-        this.addTask(caseId, {
+        addTask(caseId, {
             title: `Missing Keys for ${internName}`,
-            owner: "Erika Musterfrau",
-            dueDate: caseDetails.intern_starting_date
+            owner: "Erika Musterfrau", // This should likely be a role/group
+            dueDate: intern_starting_date,
         });
         actionsTaken.logisticsTaskCreated = true;
     }
@@ -368,152 +468,137 @@ export function checkAndAssignInventory(caseId) {
 }
 
 /**
- * [PUBLIC] Finds a single onboarding case by an exact match on ID or full name.
+ * Finds a single onboarding case by an exact match on ID or full name.
  * @param {string} searchTerm The ID or full name to search for.
  * @returns {Object|null} The found case object, or null.
  */
 export function findCaseByTerm(searchTerm) {
     if (!searchTerm) return null;
-    const allCases = getAllRows_('OnboardingCases');
+    const allCases = getAllRows_(SHEET_NAMES.CASES);
     const lowerCaseTerm = searchTerm.toLowerCase();
 
-    // This logic now checks for an exact match on both ID and full_name.
     const foundCase = allCases.find(c =>
-        c.id.toLowerCase() === lowerCaseTerm ||
-        c.full_name.toLowerCase() === lowerCaseTerm
+        (c.id && c.id.toLowerCase() === lowerCaseTerm) ||
+        (c.full_name && c.full_name.toLowerCase() === lowerCaseTerm)
     );
 
-    // Sanitize the date object before returning.
-    if (foundCase && foundCase.intern_starting_date instanceof Date) {
-        foundCase.intern_starting_date = foundCase.intern_starting_date.toISOString();
+    if (foundCase) {
+        foundCase.intern_starting_date = _sanitizeDate(foundCase.intern_starting_date);
     }
-
     return foundCase || null;
 }
 
 /**
- * [PRIVATE] Calculates a date N business days from now.
- * @param {number} n The number of business days to add.
- * @returns {Date} The calculated future date.
- */
-export function getNBusinessDaysFromNow_(n) {
-    const date = new Date();
-    let addedDays = 0;
-    while (addedDays < n) {
-        date.setDate(date.getDate() + 1);
-        const dayOfWeek = date.getDay(); // Sunday = 0, Saturday = 6
-        if (dayOfWeek !== 0 && dayOfWeek !== 6) {
-            addedDays++;
-        }
-    }
-    return date;
-}
-
-/**
- * [PUBLIC] High-level coordinator for the document upload process.
- * This is the function your frontend should call.
+ * High-level coordinator for the document upload process.
+ * @param {string} caseId The ID of the case.
+ * @param {string} documentName The name of the document being uploaded.
+ * @param {Object} fileObject A simple object with file data from the client.
  * @returns {Object} The new task object created for the admin review.
  */
 export function handleDocumentUpload(caseId, documentName, fileObject) {
-    // 1. Security Check: only allow pdfs.
     if (fileObject.mimeType !== 'application/pdf') {
         throw new Error("Security check failed: Only PDF files are allowed.");
     }
-    // 2. Save the file and update the database record.
-    const newFileId = this.submitDocumentForReview(caseId, documentName, fileObject);
+
+    const newFileId = submitDocumentForReview(caseId, documentName, fileObject);
+    if (!newFileId) throw new Error("Document submission failed.");
+
     const fileUrl = `https://drive.google.com/file/d/${newFileId}`;
+    const targetCase = getRowById_(SHEET_NAMES.CASES, caseId);
+    const reviewDueDate = _getNBusinessDaysFrom(3);
 
-    // 3. Create a review task for the admin.
-    const targetCase = getRowById_('OnboardingCases', caseId);
-    const reviewDueDate = getNBusinessDaysFromNow_(3);
-    let taskOwner = 'Berlin Admin'; // Or a Google Group email like 'berlin-admins@example.com'
-
-    if (documentName === 'Signed Volunteer Agreement') {
-        taskOwner = 'Greek Admin'; // Or a group email like 'greek-admins@example.com'
+    let taskOwner = 'Berlin Admin'; // Default owner
+    if (documentName === DOCUMENT_TYPES.POST_AGREEMENT[0]) {
+        taskOwner = 'Greek Admin'; // Specific owner for this document
     }
 
     const reviewTask = {
         title: `Review ${documentName} for ${targetCase.full_name}`,
         owner: taskOwner,
         dueDate: reviewDueDate,
-        body: `Please review the submitted document here: ${fileUrl}`
+        body: `Please review the submitted document here: ${fileUrl}`,
     };
 
-    return this.addTask(caseId, reviewTask);
+    return addTask(caseId, reviewTask);
 }
 
 /**
- * [PUBLIC] Approves or rejects a submitted document.
+ * Approves or rejects a submitted document and triggers next steps.
  * @param {string} caseId The ID of the case.
- * @param {string} documentName The name of the document to update.
- * @param {boolean} isApproved True if approving, false if rejecting.
- * @param {string} reason A brief reason for the decision (e.g., "Approved by Admin" or a rejection explanation).
+ * @param {string} documentName The name of the document.
+ * @param {boolean} isApproved True if approving.
+ * @param {string} reason A brief reason for the decision.
  * @returns {boolean} True on success.
  */
 export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
-    const targetCase = getRowById_('OnboardingCases', caseId);
+    const targetCase = getRowById_(SHEET_NAMES.CASES, caseId);
     if (!targetCase) throw new Error(`Case with ID "${caseId}" not found.`);
 
-    const checklist = JSON.parse(targetCase.document_checklist || '{}');
+    const checklist = _safeJsonParse(targetCase.document_checklist, {});
     const documentState = checklist[documentName];
 
-    if (!documentState || documentState.status !== 'submitted_for_review') {
+    if (!documentState || documentState.status !== DOCUMENT_STATUS.SUBMITTED) {
         throw new Error(`Document "${documentName}" is not in a state that can be updated.`);
     }
 
-    // --- Conditional Logic ---
     if (isApproved) {
-        documentState.status = 'approved';
-
-        // Find and complete the associated review task.
+        documentState.status = DOCUMENT_STATUS.APPROVED;
         const reviewTaskTitle = `Review ${documentName} for ${targetCase.full_name}`;
-        const allTasks = getAllRows_('Tasks');
-        const reviewTask = allTasks.find(t => t.title === reviewTaskTitle);
+        const allTasks = getAllRows_(SHEET_NAMES.TASKS);
+        const reviewTask = allTasks.find(t => t.title === reviewTaskTitle && t.case_id === caseId);
         if (reviewTask) {
-            updateCell_('Tasks', reviewTask.id, 'status', 'Done');
+            updateTaskStatus(reviewTask.id, TASK_STATUS.DONE);
         }
 
-        if (documentName === 'Signed Volunteer Agreement') {
-            const lohnburoEmails = [TEST_EMAIL];
-            //TODO replace with actual group:
-            //const lohnburoEmails = getRoleEmails_('lohnburo@example.com');
+        if (documentName === DOCUMENT_TYPES.POST_AGREEMENT[0]) {
+            const payrollEmails = getRoleEmails_(GROUP_EMAIL_MAP.PAYROLL);
 
-            // 1. Prepare the placeholder data from the case object.
+            // Get the file ID for the bank document from the checklist.
+            const bankDocFileId = checklist['Bank Details']?.fileId;
+            const bankDocLink = bankDocFileId
+                ? `https://drive.google.com/file/d/${bankDocFileId}`
+                : 'Bank document not found or not uploaded.';
+
+            // Prepare the new set of placeholders for the payroll_registration template.
             const placeholders = {
                 '{{FULL_NAME}}': targetCase.full_name,
                 '{{START_DATE}}': new Date(targetCase.intern_starting_date).toLocaleDateString('de-DE'),
-                '{{IBAN}}': targetCase.iban,
-                '{{PRIVATE_EMAIL}}': targetCase.private_email
+                '{{PRIVATE_EMAIL}}': targetCase.private_email,
+                '{{BANK_DOC}}': bankDocLink
             };
 
-            // 2. Loop through the recipients and call the template sender.
-            lohnburoEmails.forEach(email => {
-                sendEmailFromTemplate_(email, 'New_Intern_Registration', placeholders, null);
+            // Send the email using the new template.
+            payrollEmails.forEach(email => {
+                setUpAccessToFile_(bankDocFileId, email, 'viewer');
+                sendEmailFromTemplate_(email, 'payroll_registration', placeholders);
             });
 
-            this.updateCaseField(targetCase.id, 'status', 'Arrival Prep');
+            updateOnboardingStatus_(targetCase.id, ONBOARDING_STATUS.ARRIVAL_PREP);
         }
-    } else { // If rejecting
-        documentState.status = 'rejected';
-        documentState.fileId = null; // Clear the invalid file ID.
+    } else {
+        documentState.status = DOCUMENT_STATUS.REJECTED;
+        documentState.fileId = null;
 
-        // Notify the intern about the rejection.
-        const subject = `Action Required: Your Document Submission`;
-        const body = `Hi ${targetCase.first_name},\n\nYour submitted document "${documentName}" has been reviewed.\n\nStatus: Rejected\nReason: ${reason}\n\nPlease upload a corrected version.`;
-        sendEmail_(targetCase.private_email, subject, body, null);
+        const placeholders = {
+            '{{DOCUMENT_NAME}}': documentName,
+            '{{FULL_NAME}}': targetCase.full_name,
+            '{{STATUS}}': documentState.status,
+            '{{REASON}}': reason,
+        };
+
+        sendEmailFromTemplate_(
+            targetCase.private_email,
+            'document_rejection',
+            placeholders
+        );
     }
 
-    // Save the updated checklist back to the sheet.
-    const updatedChecklistJson = JSON.stringify(checklist);
-    const success = updateCell_('OnboardingCases', caseId, 'document_checklist', updatedChecklistJson);
+    const success = updateCell_(SHEET_NAMES.CASES, caseId, 'document_checklist', JSON.stringify(checklist));
 
-    if (success && isApproved && documentName != 'Signed Volunteer Agreement') {
-        const allApproved = PRE_AGREEMENT_DOCUMENTS.every(doc => checklist[doc]?.status === 'approved');
-
+    if (success && isApproved && DOCUMENT_TYPES.PRE_AGREEMENT.includes(documentName)) {
+        const allApproved = DOCUMENT_TYPES.PRE_AGREEMENT.every(doc => checklist[doc]?.status === DOCUMENT_STATUS.APPROVED);
         if (allApproved) {
-            // We combine the original case data with our updated in-memory checklist.
-            const updatedCaseForAgreement = { ...targetCase, document_checklist: checklist };
-            this.generateAndSendAgreement_(updatedCaseForAgreement);
+            generateAndSendAgreement_({ ...targetCase, document_checklist: checklist });
         }
     }
 
@@ -521,86 +606,117 @@ export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
 }
 
 /**
- * [PRIVATE] Generates and sends the volunteer agreement for a specific case.
- * @param {Object} caseDetails The complete case object.
- */
-export function generateAndSendAgreement_(caseDetails) {
-    try {
-        console.log(`Generating agreement for ${caseDetails.full_name}...`);
-
-        // 1. Call the API to create the PDF from a template.
-        const agreementPdf = generateAgreementFromTemplate_(caseDetails);
-
-        // 2. Prepare the email content.
-        const subject = `Your Volunteer Agreement for Equal Rights`;
-        const body = `Hi ${caseDetails.first_name},\n\nPlease find your volunteer agreement attached. Review it carefully and follow the instructions to sign it digitally.\n\nWe look forward to having you on the team!`;
-
-        // 3. Call the API to send the email with the PDF attachment.
-        sendEmail_(caseDetails.private_email, subject, body, { attachments: [agreementPdf] });
-
-        console.log(`Agreement sent successfully to ${caseDetails.full_name}.`);
-
-        //After sending, update the checklist to require the signed version.
-        const checklist = caseDetails.document_checklist || '{}';
-        checklist[POST_AGREEMENT_DOCUMENTS[0]] = { status: 'pending_signature', fileId: null };
-        const updatedChecklistJson = JSON.stringify(checklist);
-
-        // Save the updated checklist back to the sheet.
-        updateCell_('OnboardingCases', caseDetails.id, 'document_checklist', updatedChecklistJson);
-
-        console.log(`Agreement sent and checklist updated for ${caseDetails.full_name}.`);
-
-    } catch (e) {
-        console.error(`Failed to generate or send agreement for case ${caseDetails.id}: ${e.message}`);
-    }
-}
-
-/**
- * [PUBLIC] Marks a specific task as 'Done'.
+ * Marks a specific task as 'Done'.
  * @param {string} taskId The ID of the task to update.
  * @returns {boolean} True on success.
  */
 export function markTaskAsDone(taskId) {
-    const success = this.updateTaskStatus(taskId, 'Done');
-    if (success){
-        //processTaskCompletionLogic_(taskId);
-    }
-    return success;
+    return updateTaskStatus(taskId, TASK_STATUS.DONE);
 }
 
+// endregion
+
+// region Private Automation Handlers
+
 /**
- * [PUBLIC] Main function to be run on a daily time-based trigger.
+ * [PUBLIC] Updates the status for a case and triggers the next set of automations.
+ * This is the central function for advancing the onboarding workflow.
+ * @param {string} caseId The ID of the case to update.
+ * @param {string} newStatus The new status from the ONBOARDING_STATUS constants.
  */
-export function dailyOnboardingCheck() {
-    const activeCases = getAllRows_('OnboardingCases').filter(c => c.status !== 'Completed');
+export function updateOnboardingStatus_(caseId, newStatus) {
+    // 1. Update the status in the database immediately.
+    const success = updateCaseField(caseId, 'status', newStatus);
+    if (!success) {
+        console.error(`Failed to update status to "${newStatus}" for case ${caseId}. Halting further action.`);
+        return;
+    }
+    console.log(`Status for case ${caseId} updated to "${newStatus}".`);
 
-    for (const caseDetails of activeCases) {
-        switch (caseDetails.status) {
-            // ... (other cases)
-            case 'Arrival Prep':
-                // NEW: Call the handler for pre-arrival tasks
-                handlePreArrivalCommunication_.call(this, caseDetails);
-                handleInventoryAndFollowUpTasks_.call(this, caseDetails);
-                handleWelcomeMeetingTask_.call(this, caseDetails);
-                break;
-            case 'Waiting for Arrival':
-                handleTrainingTask_.call(this, caseDetails);
-                break;
-            case 'In Training':
-                handleOnboardingCompletion_.call(this, caseDetails);
-                break;
-            // ... (other cases)
-        }
+    // 2. Trigger the next actions based on the new status.
+    const caseDetails = getRowById_(SHEET_NAMES.CASES, caseId);
+    if (!caseDetails) return;
+
+    // Hydrate the case with its associated tasks for the handlers.
+    const allTasks = getAllRows_(SHEET_NAMES.TASKS);
+    const taskIds = _safeJsonParse(caseDetails.checklist, []);
+    const caseTasks = allTasks.filter(t => taskIds.includes(t.id));
+
+    switch (newStatus) {
+        case ONBOARDING_STATUS.ARRIVAL_PREP:
+            // This is triggered when the signed agreement is approved.
+            handleInventoryAndFollowUpTasks_(caseDetails, caseTasks);
+            break;
+        case ONBOARDING_STATUS.WAITING_ARRIVAL:
+            // This is triggered when all pre-arrival prep tasks are done.
+            handleWelcomeMeetingTask_(caseDetails, caseTasks);
+            break;
+        case ONBOARDING_STATUS.IN_TRAINING:
+            // This is triggered after the welcome meeting is complete.
+            handleTrainingTask_(caseDetails, caseTasks);
+            break;
+        case ONBOARDING_STATUS.COMPLETE:
+            // This is triggered after the training task is complete.
+            handleOnboardingCompletion_(caseDetails, caseTasks);
+            break;
     }
 }
 
+/**
+ * Generates and sends the volunteer agreement for a specific case.
+ * @private
+ * @param {Object} caseDetails The complete case object.
+ */
+function generateAndSendAgreement_(caseDetails) {
+    try {
+        console.log(`Generating agreement for ${caseDetails.full_name}...`);
+        const placeholders = {
+            '{{FULL_NAME}}': caseDetails.full_name,
+            '{{START_DATE}}': new Date(caseDetails.intern_starting_date).toLocaleDateString('de-DE'),
+            '{{OFFICE}}': caseDetails.office,
+            '{{SUPERVISOR}}': caseDetails.supervisor,
+        };
+
+        const agreementPdf = generateDocFromTemplate_(
+            'InternshipAgreementTemplate.docx',
+            `Volunteer Agreement - ${caseDetails.full_name}`,
+            placeholders,
+            'application/pdf'
+        );
+        if (!agreementPdf) throw new Error("PDF generation failed.");
+
+        const deadline = new Date();
+        deadline.setDate(deadline.getDate() + 14);
+        const emailPlaceholders = {
+            '{{FULL_NAME}}': caseDetails.full_name,
+            '{{START_DATE}}': new Date(caseDetails.intern_starting_date).toLocaleDateString('de-DE'),
+            '{{AGREEMENT_DEADLINE}}': deadline.toLocaleDateString('de-DE'),
+        };
+        sendEmailFromTemplate_(
+            caseDetails.private_email,
+            'send-internship-agreement',
+            emailPlaceholders,
+            { attachments: [agreementPdf] }
+        );
+
+        const checklist = caseDetails.document_checklist || {};
+        checklist[DOCUMENT_TYPES.POST_AGREEMENT[0]] = { status: DOCUMENT_STATUS.PENDING_SIGNATURE, fileId: null };
+        updateCell_(SHEET_NAMES.CASES, caseDetails.id, 'document_checklist', JSON.stringify(checklist));
+
+        console.log(`Agreement sent and checklist updated for ${caseDetails.full_name}.`);
+    } catch (e) {
+        /** @type {Error|import('gaxios').GaxiosError} */
+        const error = e;
+        console.error(`Failed to generate or send agreement for case ${caseDetails.id}: ${error.message}`);
+    }
+}
 
 /**
- * [PRIVATE] Sends arrival email and creates prep task 2 weeks before start date.
+ * Sends arrival email and creates prep task.
+ * @private
  * @param {Object} caseDetails The case object to process.
  */
-export function handlePreArrivalCommunication_(caseDetails) {
-    // Exit if this action has already been performed
+function handlePreArrivalCommunication_(caseDetails) {
     if (caseDetails.arrival_email_sent) return;
 
     const today = new Date();
@@ -608,98 +724,76 @@ export function handlePreArrivalCommunication_(caseDetails) {
     const twoWeeksAway = new Date();
     twoWeeksAway.setDate(today.getDate() + 14);
 
-    // Check if the arrival date is within the next 14 days
     if (arrivalDate <= twoWeeksAway) {
         console.log(`Triggering pre-arrival tasks for ${caseDetails.full_name}...`);
 
-        // 1. Send the templated email to the intern
-        const templateName = `Arrival_${caseDetails.office}`;
         const placeholders = {
             '{{FULL_NAME}}': caseDetails.full_name,
-            '{{START_DATE}}': arrivalDate.toLocaleDateString('de-DE')
+            '{{START_DATE}}': arrivalDate.toLocaleDateString('de-DE'),
+            '{{SUPERVISOR}}': caseDetails.supervisor,
+            '{{OFFICE}}': caseDetails.office,
         };
-        sendEmailFromTemplate_(caseDetails.private_email, templateName, placeholders, null);
 
-        // 2. Create a task for the supervisor (acting as coordinator)
-        if (caseDetails.supervisor) { // Check if a supervisor is assigned
-            this.addTask(caseDetails.id, {
+        sendEmailFromTemplate_(caseDetails.private_email, 'pre-arrival-welcome', placeholders);
+
+        if (caseDetails.supervisor) {
+            addTask(caseDetails.id, {
                 title: `Prepare for volunteer arrival: ${caseDetails.full_name}`,
-                owner: caseDetails.supervisor, // Use the supervisor's name
-                dueDate: arrivalDate
+                owner: caseDetails.supervisor,
+                dueDate: arrivalDate,
             });
         }
-
-        // 3. Update the case status to prevent this from running again
-        updateCell_('OnboardingCases', caseDetails.id, 'arrival_email_sent', true);
+        updateCaseField(caseDetails.id, 'arrival_email_sent', true);
     }
 }
 
 /**
- * [PRIVATE] Handles inventory checks and creates initial and follow-up tasks.
+ * Handles inventory checks and creates initial and follow-up tasks.
+ * @private
  * @param {Object} caseDetails The case object to process.
+ * @param {Object[]} caseTasks The tasks associated with this case.
  */
-function handleInventoryAndFollowUpTasks_(caseDetails) {
-    const { id: caseId, full_name: internName, office: location, intern_starting_date: arrivalDate, checklist: taskIds, supervisor: supervisor } = caseDetails;
+function handleInventoryAndFollowUpTasks_(caseDetails, caseTasks) {
+    const { id: caseId, full_name: internName, office: location, intern_starting_date: arrivalDate, supervisor } = caseDetails;
 
-    const allTasks = getAllRows_('Tasks');
-    const caseTasks = allTasks.filter(t => taskIds.includes(t.id));
-
-    // --- Initial Inventory Check (Runs Once) ---
     if (!caseDetails.inventory_check_done) {
         console.log(`Running initial inventory check for ${internName}...`);
-
         const computer = getAvailableDeviceFromPodio_('Computer', location);
         const phone = getAvailableDeviceFromPodio_('Phone', location);
         const keys = getAvailableLogisticsFromPodio_('Keys', location);
-
-        if (!computer) {
-            this.addTask(caseId, { title: `Prepare computer for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
-        }
-        if (!phone) {
-            this.addTask(caseId, { title: `Prepare phone for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
-        }
-        if (!keys && supervisor) {
-            this.addTask(caseId, { title: `Prepare keys for ${internName}`, owner: supervisor, dueDate: arrivalDate });
-        }
-
-        updateCell_('OnboardingCases', caseId, 'inventory_check_done', true);
+        if (!computer) addTask(caseId, { title: `Prepare computer for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
+        if (!phone) addTask(caseId, { title: `Prepare phone for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
+        if (!keys && supervisor) addTask(caseId, { title: `Prepare keys for ${internName}`, owner: supervisor, dueDate: arrivalDate });
+        updateCaseField(caseId, 'inventory_check_done', true);
     }
 
-    // --- Create "Check Setup" Tasks (Runs Once) ---
     if (!caseDetails.setup_tasks_created && supervisor) {
         console.log(`Creating IT setup check tasks for ${internName}...`);
-
-        this.addTask(caseId, { title: `Check if computer for ${internName} is set up correctly`, owner: supervisor, dueDate: arrivalDate });
-        this.addTask(caseId, { title: `Check if phone for ${internName} is set up correctly`, owner: supervisor, dueDate: arrivalDate });
-
-        updateCell_('OnboardingCases', caseId, 'setup_tasks_created', true);
+        addTask(caseId, { title: `Check if computer for ${internName} is set up correctly`, owner: supervisor, dueDate: arrivalDate });
+        addTask(caseId, { title: `Check if phone for ${internName} is set up correctly`, owner: supervisor, dueDate: arrivalDate });
+        updateCaseField(caseId, 'setup_tasks_created', true);
     }
 
-    // --- Create Follow-up "Receive Items" Task (Runs Continuously) ---
     const itPrepTasks = caseTasks.filter(t => t.owner === 'IT Admin');
-
     itPrepTasks.forEach(itTask => {
         const receiveTaskTitle = `Receive IT items sent for ${internName}`;
         const receiveTaskExists = caseTasks.some(t => t.title === receiveTaskTitle);
-
-        if (itTask.status === 'Done' && !receiveTaskExists && supervisor) {
+        if (itTask.status === TASK_STATUS.DONE && !receiveTaskExists && supervisor) {
             console.log(`Creating "Receive IT" task for ${internName}...`);
-            this.addTask(caseId, { title: receiveTaskTitle, owner: supervisor, dueDate: arrivalDate });
+            addTask(caseId, { title: receiveTaskTitle, owner: supervisor, dueDate: arrivalDate });
         }
     });
 }
 
 /**
- * [PRIVATE] Creates the "Conduct Welcome Meeting" task once all prep is done.
+ * Creates the "Conduct Welcome Meeting" task once all prep is done.
+ * @private
  * @param {Object} caseDetails The case object to process.
+ * @param {Object[]} caseTasks The tasks associated with this case.
  */
-function handleWelcomeMeetingTask_(caseDetails) {
-    // Exit if this action has already been performed or isn't ready
-    if (caseDetails.welcome_meeting_task_created || !caseDetails.arrival_email_sent) {
-        return;
-    }
+function handleWelcomeMeetingTask_(caseDetails, caseTasks) {
+    if (caseDetails.welcome_meeting_task_created || !caseDetails.arrival_email_sent) return;
 
-    // 1. Define the titles of all tasks that must be completed before this step
     const prerequisiteTaskTitles = [
         `Prepare for volunteer arrival: ${caseDetails.full_name}`,
         `Prepare computer for ${caseDetails.full_name}`,
@@ -710,95 +804,93 @@ function handleWelcomeMeetingTask_(caseDetails) {
         `Check if phone for ${caseDetails.full_name} is set up correctly`,
     ];
 
-    // 2. Get all tasks for this case
-    const allTasks = getAllRows_('Tasks');
-    const caseTasks = allTasks.filter(t => caseDetails.checklist.includes(t.id));
-
-    // 3. Find the tasks that match our prerequisite titles
     const prepTasks = caseTasks.filter(t => prerequisiteTaskTitles.includes(t.title));
-
-    // 4. Check if all prerequisite tasks are marked as "Done"
-    // Note: This assumes that if a prep task was not created (e.g., computer was available),
-    // it won't be in the checklist and thus won't be required.
-    const allPrepTasksDone = prepTasks.every(t => t.status === 'Done');
+    const allPrepTasksDone = prepTasks.every(t => t.status === TASK_STATUS.DONE);
 
     if (allPrepTasksDone) {
         console.log(`All prep tasks for ${caseDetails.full_name} are complete. Creating welcome meeting task...`);
-
-        // 5. Create the "Conduct Welcome Meeting" task
-        this.addTask(caseDetails.id, {
+        addTask(caseDetails.id, {
             title: `Conduct Welcome Meeting for ${caseDetails.full_name}`,
-            owner: caseDetails.supervisor, // The coordinator/supervisor
-            dueDate: new Date(caseDetails.intern_starting_date)
+            owner: caseDetails.supervisor,
+            dueDate: new Date(caseDetails.intern_starting_date),
         });
-
-        // 6. Update the case status to prevent this from running again
-        this.updateCaseField(caseDetails.id, 'welcome_meeting_task_created', true);
-        this.updateCaseField(caseDetails.id, 'status', 'Waiting for Arrival');
+        updateCaseField(caseDetails.id, 'welcome_meeting_task_created', true);
+        updateOnboardingStatus_(caseDetails.id, ONBOARDING_STATUS.WAITING_ARRIVAL);
     }
 }
 
 /**
- * [PRIVATE] Creates the professional training task after the welcome meeting is done.
+ * Creates the professional training task after the welcome meeting is done.
+ * @private
+ * @param {Object} caseDetails The case object to process.
+ * @param {Object[]} caseTasks The tasks associated with this case.
  */
-function handleTrainingTask_(caseDetails) {
-  // Exit if the training task has already been created.
-  if (caseDetails.training_task_created) return;
+function handleTrainingTask_(caseDetails, caseTasks) {
+    if (caseDetails.training_task_created) return;
+    const welcomeMeetingTask = caseTasks.find(t => t.title.includes('Conduct Welcome Meeting'));
 
-  const allTasks = getAllRows_('Tasks');
-  const caseTasks = allTasks.filter(t => caseDetails.checklist.includes(t.id));
-  const welcomeMeetingTask = caseTasks.find(t => t.title.includes('Conduct Welcome Meeting'));
-
-  // Check if the welcome meeting task exists and is marked as "Done".
-  if (welcomeMeetingTask && welcomeMeetingTask.status === 'Done') {
-    console.log(`Welcome meeting for ${caseDetails.full_name} is complete. Creating training task...`);
-    
-    // Calculate the due date 2 weeks from now.
-    const twoWeeksLater = new Date();
-    twoWeeksLater.setDate(new Date().getDate() + 14);
-
-    // Create the professional training task.
-    this.addTask(caseDetails.id, {
-      title: `Conduct professional training for ${caseDetails.full_name}`,
-      owner: caseDetails.supervisor,
-      dueDate: twoWeeksLater
-    });
-
-    // Update the case status and flags.
-    updateCell_('OnboardingCases', caseDetails.id, 'status', 'In Training');
-    updateCell_('OnboardingCases', caseDetails.id, 'training_task_created', true);
-  }
+    if (welcomeMeetingTask && welcomeMeetingTask.status === TASK_STATUS.DONE) {
+        console.log(`Welcome meeting for ${caseDetails.full_name} is complete. Creating training task...`);
+        const twoWeeksLater = _getNBusinessDaysFrom(10);
+        addTask(caseDetails.id, {
+            title: `Conduct professional training for ${caseDetails.full_name}`,
+            owner: caseDetails.supervisor,
+            dueDate: twoWeeksLater,
+        });
+        updateOnboardingStatus_(caseDetails.id, ONBOARDING_STATUS.IN_TRAINING);
+        updateCaseField(caseDetails.id, 'training_task_created', true);
+    }
 }
 
 /**
- * [PRIVATE] Marks the onboarding as complete after the training task is done.
+ * Marks the onboarding as complete after the training task is done.
+ * @private
+ * @param {Object} caseDetails The case object to process.
+ * @param {Object[]} caseTasks The tasks associated with this case.
  */
-function handleOnboardingCompletion_(caseDetails) {
-  const allTasks = getAllRows_('Tasks');
-  const trainingTask = allTasks.find(t => 
-    caseDetails.checklist.includes(t.id) && t.title.includes('Conduct professional training')
-  );
+function handleOnboardingCompletion_(caseDetails, caseTasks) {
+    const trainingTask = caseTasks.find(t => t.title.includes('Conduct professional training'));
+    if (trainingTask && trainingTask.status === TASK_STATUS.DONE) {
+        console.log(`Completing onboarding for ${caseDetails.full_name}...`);
+        updateOnboardingStatus_(caseDetails.id, ONBOARDING_STATUS.COMPLETE);
 
-  // Check if the training task exists and is marked as "Done".
-  if (trainingTask && trainingTask.status === 'Done') {
-    console.log(`Completing onboarding for ${caseDetails.full_name}...`);
-    
-    // 1. Update the case status to "Completed".
-    updateCell_('OnboardingCases', caseDetails.id, 'status', 'Completed');
-
-    // 2. Send the final notification email to all stakeholders.
-    //TODO replace with actual stakeholder emails from google groups
-    //const stakeholderEmails = [
-    //  ...getRoleEmails_('berlin-admins@example.com'),
-    //  ...getRoleEmails_('it-admins@example.com'),
-    //  OWNER_EMAIL_MAP[caseDetails.supervisor] // Assuming supervisor is in the map
-    //].filter(Boolean); // Remove any null/undefined emails
-
-    const stakeholderEmails = [TEST_EMAIL];
-
-    const subject = `Onboarding Concluded: ${caseDetails.full_name}`;
-    const body = `This is an automated notification to inform you that the onboarding process for ${caseDetails.full_name} has been successfully completed.`;
-    
-    stakeholderEmails.forEach(email => sendEmail_(email, subject, body));
-  }
+        const placeholders = {
+            '{{FULL_NAME}}': caseDetails.full_name,
+            '{{START_DATE}}': new Date(caseDetails.intern_starting_date).toLocaleDateString('de-DE'),
+            '{{OFFICE}}': caseDetails.office,
+            '{{SUPERVISOR}}': caseDetails.supervisor,
+        };
+        // TODO: Replace with actual stakeholder emails from google groups
+        const stakeholderEmails = [TEST_EMAIL];
+        stakeholderEmails.forEach(email => {
+            sendEmailFromTemplate_(email, 'onboarding-complete-notification', placeholders);
+        });
+    }
 }
+// endregion
+
+// region Daily Trigger
+
+/**
+ * [PUBLIC] Main function to be run on a daily time-based trigger.
+ * Its only job is to handle time-sensitive pre-arrival communications.
+ */
+export function dailyOnboardingCheck() {
+    const allCases = getAllRows_(SHEET_NAMES.CASES);
+
+    // Find cases that are in the "Arrival Prep" stage.
+    const prepCases = allCases.filter(c => c.status === ONBOARDING_STATUS.ARRIVAL_PREP);
+
+    for (const caseDetails of prepCases) {
+        try {
+            // Check if it's time to send the two-week pre-arrival email.
+            handlePreArrivalCommunication_(caseDetails);
+        } catch (e) {
+            /** @type {Error|import('gaxios').GaxiosError} */
+            const error = e;
+            console.error(`Failed to process daily check for case ${caseDetails.id}: ${error.message}`);
+            // Continue to the next case even if one fails.
+        }
+    }
+}
+// endregion
