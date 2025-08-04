@@ -47,7 +47,7 @@ const GROUP_EMAIL_MAP = {
     PAYROLL: TEST_EMAIL, //'payroll-team@example.org',
     IT_ADMIN: TEST_EMAIL, //'it-support@example.org',
     BERLIN_ADMIN: TEST_EMAIL, //'berlin-admin@example.org',
-    GREECE_ADMIN: TEST_EMAIL, //'greece-admin@example.org',
+    GREEK_ADMIN: TEST_EMAIL, //'greek-admin@example.org',
     getSupervisorGroup: (office) => {
         if (!office) return null;
         return TEST_EMAIL; //`supervisors-${office.toLowerCase()}@example.org`;
@@ -319,9 +319,9 @@ export function addTask(caseId, taskData) {
     if (taskData.owner === 'IT Admin') {
         recipientGroup = GROUP_EMAIL_MAP.IT_ADMIN;
     } else if (taskData.owner === 'Berlin Admin') {
-        recipientGroup = GROUP_EMAIL_MAP.IT_ADMIN;
-    } else if (taskData.owner === 'Greece Admin') {
-        recipientGroup = GROUP_EMAIL_MAP.IT_ADMIN;
+        recipientGroup = GROUP_EMAIL_MAP.BERLIN_ADMIN;
+    } else if (taskData.owner === 'Greek Admin') {
+        recipientGroup = GROUP_EMAIL_MAP.GREEK_ADMIN;
     } else {
         recipientGroup = GROUP_EMAIL_MAP.getSupervisorGroup(targetCase.office);
     }
