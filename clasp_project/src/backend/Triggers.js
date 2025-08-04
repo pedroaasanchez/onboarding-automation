@@ -55,3 +55,7 @@ function updateDocumentStatus(caseId, documentName, isApproved, reason){
 function markTaskAsDone(taskId){
   return exports.markTaskAsDone(taskId);
 }
+
+function updateOnboardingStatus(caseId, newStatus){
+  return exports.updateOnboardingStatus(caseId, newStatus);
+}
