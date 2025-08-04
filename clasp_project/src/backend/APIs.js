@@ -120,6 +120,54 @@ export function getRoleEmails_(groupEmail) {
 }
 
 /**
+ * Sets the access permissions for a specific user on a Google Drive file.
+ * This function safely handles adding a user as a viewer, commenter, or editor.
+ *
+ * @param {string} fileId The ID of the file to share.
+ * @param {string} email The email address of the user to grant access to.
+ * @param {'viewer' | 'commenter' | 'editor'} role The access level to grant.
+ * @returns {boolean} True if the permission was successfully set, false otherwise.
+ */
+export function setUpAccessToFile_(fileId, email, role) {
+  try {
+    // Validate that fileId and email are provided to prevent errors.
+    if (!fileId || !email) {
+      console.error('File ID and email are required to set up access.');
+      return false;
+    }
+
+    const file = DriveApp.getFileById(fileId);
+
+    // Use a switch statement for clarity and easy expansion of roles.
+    switch (role) {
+      case 'viewer':
+        file.addViewer(email);
+        break;
+      case 'commenter':
+        file.addCommenter(email);
+        break;
+      case 'editor':
+        file.addEditor(email);
+        break;
+      default:
+        // Handle cases where an unsupported role is provided.
+        console.warn(`Unsupported role "${role}" provided for file ${fileId}. No action taken.`);
+        return false;
+    }
+
+    console.log(`Successfully added ${email} as ${role} to file ${fileId}.`);
+    return true;
+
+  } catch (e) {
+    /** @type {Error|import('gaxios').GaxiosError} */
+    const error = e;
+    console.error(`Failed to set access for ${email} on file ${fileId}. Reason: ${error.message}`);
+    return false;
+  }
+}
+
+
+/**
  * Generates a document from a .docx template and returns it as a Blob.
  * @param {string} templateName The name of the template file (e.g., 'AgreementTemplate.docx').
  * @param {string} outputFileName The desired name for the output file (without extension).
@@ -258,6 +306,17 @@ export function assignDeviceInPodio_(deviceId, internName) {
 }
 
 /**
+ * fetches a user's assigend device list from Podio
+ * @param {string} internName 
+ * @returns {Object[]} a list of devices from Podio, which belong to the user 
+ */
+export function getAssignedDevicesFromPodio_(internName) {
+  // TODO: Implement UrlFetchApp call to Podio API.  
+  console.log(`Found IT device ${itemId} assigend to ${internName} in Podio.`);
+  return null;
+}
+
+/**
  * Fetches an available logistics item (e.g., Keys) from Podio.
  * @param {string} type
  * @param {string} location
@@ -277,5 +336,16 @@ export function assignLogisticsInPodio_(itemId, internName) {
   // TODO: Implement UrlFetchApp call to Podio API.
   console.log(`Assigned logistics item ${itemId} to ${internName} in Podio.`);
   return true;
+}
+
+/**
+ * fetches a user's assigend device list from Podio
+ * @param {string} internName 
+ * @returns {Object[]} a list of devices from Podio, which belong to the user 
+ */
+export function getAssignedLogisticsFromPodio_(internName) {
+  // TODO: Implement UrlFetchApp call to Podio API.  
+  console.log(`Found Logistic item ${itemId} assigend to ${internName} in Podio.`);
+  return null;
 }
 // endregion
