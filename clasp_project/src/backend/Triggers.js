@@ -10,6 +10,9 @@ function onFormSubmit(e) {
   exports.onFormSubmit(e);
 }
 
+function dailyOnboardingCheck(){
+  return exports.dailyOnboardingCheck();
+}
 
 // --- Frontend (google.script.run) Entry Points ---
 
@@ -51,8 +54,4 @@ function updateDocumentStatus(caseId, documentName, isApproved, reason){
 
 function markTaskAsDone(taskId){
   return exports.markTaskAsDone(taskId);
-}
-
-function dailyOnboardingCheck(){
-  return exports.dailyOnboardingCheck();
 }
