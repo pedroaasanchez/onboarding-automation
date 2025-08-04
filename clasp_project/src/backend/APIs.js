@@ -297,22 +297,22 @@ export function getAvailableDeviceFromPodio_(type, location) {
 /**
  * Assigns an IT device to an intern in Podio.
  * @param {string} deviceId
- * @param {string} internName
+ * @param {string} internEmail
  */
-export function assignDeviceInPodio_(deviceId, internName) {
+export function assignDeviceInPodio_(deviceId, internEmail) {
   // TODO: Implement UrlFetchApp call to Podio API.
-  console.log(`Assigned IT device ${deviceId} to ${internName} in Podio.`);
+  console.log(`Assigned IT device ${deviceId} to ${internEmail} in Podio.`);
   return true;
 }
 
 /**
  * fetches a user's assigend device list from Podio
- * @param {string} internName 
+ * @param {string} internEmail 
  * @returns {Object[]} a list of devices from Podio, which belong to the user 
  */
-export function getAssignedDevicesFromPodio_(internName) {
+export function getAssignedDevicesFromPodio_(internEmail) {
   // TODO: Implement UrlFetchApp call to Podio API.  
-  console.log(`Found IT device ${itemId} assigend to ${internName} in Podio.`);
+  console.log(`Found IT devices assigend to ${internEmail} in Podio.`);
   return null;
 }
 
@@ -330,22 +330,22 @@ export function getAvailableLogisticsFromPodio_(type, location) {
 /**
  * Assigns a logistics item to an intern in Podio.
  * @param {string} itemId
- * @param {string} internName
+ * @param {string} internEmail
  */
-export function assignLogisticsInPodio_(itemId, internName) {
+export function assignLogisticsInPodio_(itemId, internEmail) {
   // TODO: Implement UrlFetchApp call to Podio API.
-  console.log(`Assigned logistics item ${itemId} to ${internName} in Podio.`);
+  console.log(`Assigned logistics item ${itemId} to ${internEmail} in Podio.`);
   return true;
 }
 
 /**
  * fetches a user's assigend device list from Podio
- * @param {string} internName 
+ * @param {string} internEmail 
  * @returns {Object[]} a list of devices from Podio, which belong to the user 
  */
-export function getAssignedLogisticsFromPodio_(internName) {
+export function getAssignedLogisticsFromPodio_(internEmail) {
   // TODO: Implement UrlFetchApp call to Podio API.  
-  console.log(`Found Logistic item ${itemId} assigend to ${internName} in Podio.`);
+  console.log(`Found Logistic items assigend to ${internEmail} in Podio.`);
   return null;
 }
 // endregion
