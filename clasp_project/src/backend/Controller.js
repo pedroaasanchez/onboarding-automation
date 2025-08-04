@@ -570,8 +570,6 @@ export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
                 '{{START_DATE}}': new Date(targetCase.intern_starting_date).toLocaleDateString('de-DE'),
                 '{{PRIVATE_EMAIL}}': targetCase.private_email,
                 '{{BANK_DOC}}': bankDocLink,
-                '{{SIGNATURE_DATE}}': new Date().toLocaleDateString('de-DE'),
-                '{{ORGANIZATION_NAME}}': 'NGO',
             };
 
             // Send the email using the new template.
@@ -682,6 +680,8 @@ function generateAndSendAgreement_(caseDetails) {
             '{{START_DATE}}': new Date(caseDetails.intern_starting_date).toLocaleDateString('de-DE'),
             '{{OFFICE}}': caseDetails.office,
             '{{SUPERVISOR}}': caseDetails.supervisor,
+            '{{SIGNATURE_DATE}}': new Date().toLocaleDateString('de-DE'),
+            '{{ORGANIZATION_NAME}}': 'NGO',
         };
 
         const agreementPdf = generateDocFromTemplate_(
