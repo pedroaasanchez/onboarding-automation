@@ -541,14 +541,19 @@ export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
         throw new Error(`Document "${documentName}" is not in a state that can be updated.`);
     }
 
+    const reviewTaskTitle = `Review ${documentName} for ${targetCase.full_name}`;
+    const allTasks = getAllRows_(SHEET_NAMES.TASKS);
+    const reviewTask = allTasks.find(t =>
+        t.title === reviewTaskTitle &&
+        t.case_id === caseId &&
+        t.status !== TASK_STATUS.DONE
+    );
+    if (reviewTask) {
+        updateTaskStatus(reviewTask.id, TASK_STATUS.DONE);
+    }
+
     if (isApproved) {
         documentState.status = DOCUMENT_STATUS.APPROVED;
-        const reviewTaskTitle = `Review ${documentName} for ${targetCase.full_name}`;
-        const allTasks = getAllRows_(SHEET_NAMES.TASKS);
-        const reviewTask = allTasks.find(t => t.title === reviewTaskTitle && t.case_id === caseId);
-        if (reviewTask) {
-            updateTaskStatus(reviewTask.id, TASK_STATUS.DONE);
-        }
 
         if (documentName === DOCUMENT_TYPES.POST_AGREEMENT[0]) {
             const payrollEmails = getRoleEmails_(GROUP_EMAIL_MAP.PAYROLL);
@@ -564,7 +569,9 @@ export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
                 '{{FULL_NAME}}': targetCase.full_name,
                 '{{START_DATE}}': new Date(targetCase.intern_starting_date).toLocaleDateString('de-DE'),
                 '{{PRIVATE_EMAIL}}': targetCase.private_email,
-                '{{BANK_DOC}}': bankDocLink
+                '{{BANK_DOC}}': bankDocLink,
+                '{{SIGNATURE_DATE}}': new Date().toLocaleDateString('de-DE'),
+                '{{ORGANIZATION_NAME}}': 'NGO',
             };
 
             // Send the email using the new template.
@@ -573,7 +580,7 @@ export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
                 sendEmailFromTemplate_(email, 'payroll_registration', placeholders);
             });
 
-            updateOnboardingStatus_(targetCase.id, ONBOARDING_STATUS.ARRIVAL_PREP);
+            updateOnboardingStatus(targetCase.id, ONBOARDING_STATUS.ARRIVAL_PREP);
         }
     } else {
         documentState.status = DOCUMENT_STATUS.REJECTED;
@@ -624,7 +631,7 @@ export function markTaskAsDone(taskId) {
  * @param {string} caseId The ID of the case to update.
  * @param {string} newStatus The new status from the ONBOARDING_STATUS constants.
  */
-export function updateOnboardingStatus_(caseId, newStatus) {
+export function updateOnboardingStatus(caseId, newStatus) {
     // 1. Update the status in the database immediately.
     const success = updateCaseField(caseId, 'status', newStatus);
     if (!success) {
@@ -815,7 +822,7 @@ function handleWelcomeMeetingTask_(caseDetails, caseTasks) {
             dueDate: new Date(caseDetails.intern_starting_date),
         });
         updateCaseField(caseDetails.id, 'welcome_meeting_task_created', true);
-        updateOnboardingStatus_(caseDetails.id, ONBOARDING_STATUS.WAITING_ARRIVAL);
+        updateOnboardingStatus(caseDetails.id, ONBOARDING_STATUS.WAITING_ARRIVAL);
     }
 }
 
@@ -837,7 +844,7 @@ function handleTrainingTask_(caseDetails, caseTasks) {
             owner: caseDetails.supervisor,
             dueDate: twoWeeksLater,
         });
-        updateOnboardingStatus_(caseDetails.id, ONBOARDING_STATUS.IN_TRAINING);
+        updateOnboardingStatus(caseDetails.id, ONBOARDING_STATUS.IN_TRAINING);
         updateCaseField(caseDetails.id, 'training_task_created', true);
     }
 }
@@ -852,7 +859,7 @@ function handleOnboardingCompletion_(caseDetails, caseTasks) {
     const trainingTask = caseTasks.find(t => t.title.includes('Conduct professional training'));
     if (trainingTask && trainingTask.status === TASK_STATUS.DONE) {
         console.log(`Completing onboarding for ${caseDetails.full_name}...`);
-        updateOnboardingStatus_(caseDetails.id, ONBOARDING_STATUS.COMPLETE);
+        updateOnboardingStatus(caseDetails.id, ONBOARDING_STATUS.COMPLETE);
 
         const placeholders = {
             '{{FULL_NAME}}': caseDetails.full_name,
