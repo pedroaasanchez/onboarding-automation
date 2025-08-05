@@ -15,9 +15,11 @@
     "gaxios": "^7.1.1",
     "jest": "^30.0.5",
     "jest-environment-jsdom": "^30.0.5",
+    "jest-html-reporters": "^3.1.7",
     "rollup": "^4.46.2",
     "rollup-plugin-copy": "^3.5.0",
-    "rollup-plugin-google-apps-script": "^2.0.2"
+    "rollup-plugin-google-apps-script": "^2.0.2",
+    "typedoc": "^0.28.9"
   },
   "scripts": {
     "build:backend": "rollup -c",
@@ -25,6 +27,7 @@
     "build": "npm run build:backend && npm run build:frontend && copyfiles appsscript.json dist/",
     "push": "npm run build && clasp push",
     "test": "jest",
-    "dev": "cd src/frontend && node run dev"
+    "dev": "cd src/frontend && node run dev",
+    "docs:code": "typedoc --name \"My GAS Project\" --entryPointStrategy expand --exclude \"**/node_modules/**\" --out ./docs/code src"
   }
 }
