@@ -281,71 +281,186 @@ export function sendEmailFromTemplate_(
 
 // endregion
 
-// region Podio APIs (Future Implementation)
+/**
+ * @fileoverview This file contains functions for interacting with the Podio API.
+ */
+
+// --- Podio API Functions ---
+
 /**
  * Fetches an available IT device from Podio.
- * @param {string} type
- * @param {string} location
- * @returns {Object|null} A device object or null.
+ * @param {string} type The type of device to search for (e.g., "Laptop", "Monitor").
+ * @param {string} location The location of the device.
+ * @returns {Object|null} A device object or null if not found.
  */
 export function getAvailableDeviceFromPodio_(type, location) {
-  // TODO: Implement UrlFetchApp call to Podio API.
   console.log(`Checking Podio for available ${type} at ${location}`);
-  return null; // Default return
-}
+  // --- IMPORTANT ---
+  // Replace with the actual App ID for IT Devices app in Podio.
+  const itDevicesAppId = 'IT_DEVICES_APP_ID';
+  // Replace with the actual Field IDs from IT Devices app.
+  const deviceTypeFieldId = 'DEVICE_TYPE_FIELD_ID';
+  const locationFieldId = 'LOCATION_FIELD_ID';
+  const statusFieldId = 'STATUS_FIELD_ID'; // Assuming a "Status" field
 
-/**
- * Assigns an IT device to an intern in Podio.
- * @param {string} deviceId
- * @param {string} internEmail
- */
-export function assignDeviceInPodio_(deviceId, internEmail) {
-  // TODO: Implement UrlFetchApp call to Podio API.
-  console.log(`Assigned IT device ${deviceId} to ${internEmail} in Podio.`);
-  return true;
-}
+  const filters = {
+    [deviceTypeFieldId]: [type], // Assuming a category field for device type
+    [locationFieldId]: [location], // Assuming a category field for location
+    [statusFieldId]: ['Available'] // Assuming a category field with an "Available" option
+  };
 
-/**
- * fetches a user's assigend device list from Podio
- * @param {string} internEmail 
- * @returns {Object[]} a list of devices from Podio, which belong to the user 
- */
-export function getAssignedDevicesFromPodio_(internEmail) {
-  // TODO: Implement UrlFetchApp call to Podio API.  
-  console.log(`Found IT devices assigend to ${internEmail} in Podio.`);
+  const response = podioApiRequest_(`item/app/${itDevicesAppId}/filter`, 'POST', { filters: filters, limit: 1 });
+
+  if (response && response.items && response.items.length > 0) {
+    return response.items[0];
+  }
+
   return null;
 }
+
+/**
+ * Assigns an IT device to an intern in Podio by updating the item.
+ * @param {string} deviceId The Podio item ID of the device.
+ * @param {string} internEmail The email of the intern to assign the device to.
+ */
+export function assignDeviceInPodio_(deviceId, internEmail) {
+  console.log(`Assigned IT device ${deviceId} to ${internEmail} in Podio.`);
+  // --- IMPORTANT ---
+  // Replace with the actual Field ID for the "Assigned To" or "Contact" field.
+  const assignedToFieldId = 'ASSIGNED_TO_FIELD_ID';
+  const statusFieldId = 'STATUS_FIELD_ID'; // Assuming a "Status" field
+
+  // Might need to first find the contact ID for the intern email.
+  const fields = {
+    [assignedToFieldId]: [{ value: { email: internEmail } }], // This depends on field type
+    [statusFieldId]: 'Assigned' // Update the status to "Assigned"
+  };
+
+  return podioApiRequest_(`item/${deviceId}`, 'PUT', { fields: fields });
+}
+
+/**
+ * Fetches a user's assigned device list from Podio.
+ * @param {string} internEmail The email of the user.
+ * @returns {Object[]} A list of devices from Podio, which belong to the user.
+ */
+export function getAssignedDevicesFromPodio_(internEmail) {
+    console.log(`Finding IT devices assigned to ${internEmail} in Podio.`);
+    const itDevicesAppId = 'IT_DEVICES_APP_ID';
+    const assignedToFieldId = 'ASSIGNED_TO_FIELD_ID'; // Assuming a contact field
+
+    // Might need to first resolve the email to a Podio contact ID.
+    const filters = {
+        [assignedToFieldId]: [internEmail] // This depends on how contact field is set up
+    };
+
+    const response = podioApiRequest_(`item/app/${itDevicesAppId}/filter`, 'POST', { filters: filters });
+    return response ? response.items : null;
+}
+
 
 /**
  * Fetches an available logistics item (e.g., Keys) from Podio.
- * @param {string} type
- * @param {string} location
+ * @param {string} type The type of logistics item.
+ * @param {string} location The location of the item.
  */
 export function getAvailableLogisticsFromPodio_(type, location) {
-  // TODO: Implement UrlFetchApp call to Podio API.
-  console.log(`Checking Podio for available ${type} at ${location}`);
-  return null;
+    console.log(`Checking Podio for available ${type} at ${location}`);
+    const logisticsAppId = 'LOGISTICS_APP_ID';
+    const itemTypeFieldId = 'ITEM_TYPE_FIELD_ID';
+    const locationFieldId = 'LOCATION_FIELD_ID';
+    const statusFieldId = 'STATUS_FIELD_ID';
+
+    const filters = {
+        [itemTypeFieldId]: [type],
+        [locationFieldId]: [location],
+        [statusFieldId]: ['Available']
+    };
+
+    const response = podioApiRequest_(`item/app/${logisticsAppId}/filter`, 'POST', { filters: filters, limit: 1 });
+    return response && response.items && response.items.length > 0 ? response.items[0] : null;
 }
 
 /**
  * Assigns a logistics item to an intern in Podio.
- * @param {string} itemId
- * @param {string} internEmail
+ * @param {string} itemId The Podio item ID of the logistics item.
+ * @param {string} internEmail The email of the intern.
  */
 export function assignLogisticsInPodio_(itemId, internEmail) {
-  // TODO: Implement UrlFetchApp call to Podio API.
-  console.log(`Assigned logistics item ${itemId} to ${internEmail} in Podio.`);
-  return true;
+    console.log(`Assigned logistics item ${itemId} to ${internEmail} in Podio.`);
+    const assignedToFieldId = 'LOGISTICS_ASSIGNED_TO_FIELD_ID';
+    const statusFieldId = 'LOGISTICS_STATUS_FIELD_ID';
+
+    const fields = {
+        [assignedToFieldId]: [{ value: { email: internEmail } }],
+        [statusFieldId]: 'Assigned'
+    };
+
+    return podioApiRequest_(`item/${itemId}`, 'PUT', { fields: fields });
 }
 
 /**
- * fetches a user's assigend device list from Podio
- * @param {string} internEmail 
- * @returns {Object[]} a list of devices from Podio, which belong to the user 
+ * Fetches a user's assigned logistics list from Podio.
+ * @param {string} internEmail The email of the user.
+ * @returns {Object[]} A list of logistics items from Podio.
  */
 export function getAssignedLogisticsFromPodio_(internEmail) {
-  // TODO: Implement UrlFetchApp call to Podio API.  
-  console.log(`Found Logistic items assigend to ${internEmail} in Podio.`);
-  return null;
+    console.log(`Found Logistic items assigned to ${internEmail} in Podio.`);
+    const logisticsAppId = 'LOGISTICS_APP_ID';
+    const assignedToFieldId = 'LOGISTICS_ASSIGNED_TO_FIELD_ID';
+
+    const filters = {
+        [assignedToFieldId]: [internEmail]
+    };
+
+    const response = podioApiRequest_(`item/app/${logisticsAppId}/filter`, 'POST', { filters: filters });
+    return response ? response.items : null;
 }
+
+
+// --- Private Helper Function ---
+
+/**
+ * A helper function to make requests to the Podio API.
+ * @param {string} endpoint The API endpoint to call (e.g., 'item/app/12345/filter').
+ * @param {string} method The HTTP method ('GET', 'POST', 'PUT', 'DELETE').
+ * @param {Object} payload The payload for the request.
+ * @returns {Object|null} The JSON response from the API, or null on error.
+ * @private
+ */
+function podioApiRequest_(endpoint, method = 'GET', payload = {}) {
+  const accessToken = getAccessToken(); // This function is in PodioAuthService.gs
+  const baseUrl = 'https://api.podio.com/';
+  const url = baseUrl + endpoint;
+
+  const options = {
+    method: method.toLowerCase(),
+    headers: {
+      'Authorization': `OAuth2 ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    muteHttpExceptions: true, // Prevents script from stopping on HTTP errors
+  };
+
+  if (method.toUpperCase() !== 'GET') {
+    options.payload = JSON.stringify(payload);
+  }
+
+  try {
+    const response = UrlFetchApp.fetch(url, options);
+    const responseCode = response.getResponseCode();
+    const responseBody = response.getContentText();
+
+    if (responseCode >= 200 && responseCode < 300) {
+      return JSON.parse(responseBody);
+    } else {
+      console.error(`Podio API Error: ${responseCode} - ${responseBody}`);
+      return null;
+    }
+  } catch (error) {
+    console.error('Error fetching data from Podio API:', error);
+    return null;
+  }
+}
+
 // endregion
