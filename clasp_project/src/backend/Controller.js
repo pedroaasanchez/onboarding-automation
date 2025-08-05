@@ -210,7 +210,15 @@ export function getOnboardingDetails(caseId) {
  * @returns {boolean} True on success.
  */
 export function updateTaskStatus(taskId, newStatus) {
-    return updateCell_(SHEET_NAMES.TASKS, taskId, 'status', newStatus);
+    const success = updateCell_(SHEET_NAMES.TASKS, taskId, 'status', newStatus);
+
+    if (success && newStatus === TASK_STATUS.DONE) {
+        const taskDetails = getRowById_(SHEET_NAMES.TASKS, taskId);
+        if (taskDetails && taskDetails.case_id) {
+            checkAndAdvanceOnboardingStatus_(taskDetails.case_id);
+        }
+    }
+    return success;
 }
 
 /**
@@ -280,8 +288,9 @@ export function submitDocumentForReview(caseId, documentName, fileObject) {
 
     const fileBlob = Utilities.newBlob(fileObject.bytes, fileObject.mimeType, fileObject.name);
     const newFileId = saveFileToDrive_(caseId, fileBlob);
-    if (!newFileId) throw new Error("Failed to save file to Drive.");
-
+    if (!newFileId) {
+        return null; 
+    }
     documentState.status = DOCUMENT_STATUS.SUBMITTED;
     documentState.fileId = newFileId;
     const updatedChecklistJson = JSON.stringify(checklist);
@@ -373,7 +382,7 @@ export function processNewOnboardingCase(caseData) {
     const taskData = {
         title: 'Set up accounts',
         owner: 'IT Admin',
-        due_date: _getNBusinessDaysFrom(10)
+        dueDate: _getNBusinessDaysFrom(10)
     };
 
     addTask(newCase.id, taskData);
@@ -431,6 +440,8 @@ export function checkAndAssignInventory(caseId) {
 
     const { full_name: internName, office: location, intern_starting_date } = caseDetails;
     const actionsTaken = { itTaskCreated: false, logisticsTaskCreated: false };
+
+    const internEmail = caseDetails.organization_email;
 
     // Check IT Inventory
     const availableLaptop = getAvailableDeviceFromPodio_('Laptop', location);
@@ -574,7 +585,9 @@ export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
 
             // Send the email using the new template.
             payrollEmails.forEach(email => {
-                setUpAccessToFile_(bankDocFileId, email, 'viewer');
+                if (bankDocFileId) {
+                    setUpAccessToFile_(bankDocFileId, email, 'viewer');
+                }
                 sendEmailFromTemplate_(email, 'payroll_registration', placeholders);
             });
 
@@ -649,19 +662,15 @@ export function updateOnboardingStatus(caseId, newStatus) {
 
     switch (newStatus) {
         case ONBOARDING_STATUS.ARRIVAL_PREP:
-            // This is triggered when the signed agreement is approved.
             handleInventoryAndFollowUpTasks_(caseDetails, caseTasks);
             break;
         case ONBOARDING_STATUS.WAITING_ARRIVAL:
-            // This is triggered when all pre-arrival prep tasks are done.
             handleWelcomeMeetingTask_(caseDetails, caseTasks);
             break;
         case ONBOARDING_STATUS.IN_TRAINING:
-            // This is triggered after the welcome meeting is complete.
             handleTrainingTask_(caseDetails, caseTasks);
             break;
         case ONBOARDING_STATUS.COMPLETE:
-            // This is triggered after the training task is complete.
             handleOnboardingCompletion_(caseDetails, caseTasks);
             break;
     }
@@ -822,7 +831,6 @@ function handleWelcomeMeetingTask_(caseDetails, caseTasks) {
             dueDate: new Date(caseDetails.intern_starting_date),
         });
         updateCaseField(caseDetails.id, 'welcome_meeting_task_created', true);
-        updateOnboardingStatus(caseDetails.id, ONBOARDING_STATUS.WAITING_ARRIVAL);
     }
 }
 
@@ -844,7 +852,6 @@ function handleTrainingTask_(caseDetails, caseTasks) {
             owner: caseDetails.supervisor,
             dueDate: twoWeeksLater,
         });
-        updateOnboardingStatus(caseDetails.id, ONBOARDING_STATUS.IN_TRAINING);
         updateCaseField(caseDetails.id, 'training_task_created', true);
     }
 }
@@ -859,7 +866,6 @@ function handleOnboardingCompletion_(caseDetails, caseTasks) {
     const trainingTask = caseTasks.find(t => t.title.includes('Conduct professional training'));
     if (trainingTask && trainingTask.status === TASK_STATUS.DONE) {
         console.log(`Completing onboarding for ${caseDetails.full_name}...`);
-        updateOnboardingStatus(caseDetails.id, ONBOARDING_STATUS.COMPLETE);
 
         const placeholders = {
             '{{FULL_NAME}}': caseDetails.full_name,
@@ -867,11 +873,76 @@ function handleOnboardingCompletion_(caseDetails, caseTasks) {
             '{{OFFICE}}': caseDetails.office,
             '{{SUPERVISOR}}': caseDetails.supervisor,
         };
-        // TODO: Replace with actual stakeholder emails from google groups
-        const stakeholderEmails = [TEST_EMAIL];
-        stakeholderEmails.forEach(email => {
+
+        // Get all email values from the map, filtering out any functions
+        const stakeholderEmails = Object.values(GROUP_EMAIL_MAP).filter(
+            value => typeof value === 'string'
+        );
+
+        // Ensure emails are unique before sending
+        const uniqueStakeholderEmails = [...new Set(stakeholderEmails)];
+
+        uniqueStakeholderEmails.forEach(email => {
             sendEmailFromTemplate_(email, 'onboarding-complete-notification', placeholders);
         });
+    }
+}
+
+/**
+ * Checks if an onboarding case is ready to be advanced to the next status
+ * based on the completion of its prerequisite tasks.
+ * @private
+ * @param {string} caseId The ID of the case to check.
+ */
+function checkAndAdvanceOnboardingStatus_(caseId) {
+    const caseDetails = getRowById_(SHEET_NAMES.CASES, caseId);
+    if (!caseDetails) return;
+
+    // We need all the tasks for this case to check their statuses
+    const allTasks = getAllRows_(SHEET_NAMES.TASKS);
+    const taskIds = _safeJsonParse(caseDetails.checklist, []);
+    const caseTasks = allTasks.filter(t => taskIds.includes(t.id));
+
+    // This switch looks at the CURRENT status and decides if it can advance.
+    switch (caseDetails.status) {
+
+        case ONBOARDING_STATUS.ARRIVAL_PREP:
+            // Condition: Are all pre-arrival tasks done?
+            const prerequisiteTaskTitles = [
+                `Prepare for volunteer arrival: ${caseDetails.full_name}`,
+                `Prepare computer for ${caseDetails.full_name}`,
+                `Prepare phone for ${caseDetails.full_name}`,
+                `Prepare keys for ${caseDetails.full_name}`,
+                `Receive IT items sent for ${caseDetails.full_name}`,
+                `Check if computer for ${caseDetails.full_name} is set up correctly`,
+                `Check if phone for ${caseDetails.full_name} is set up correctly`,
+            ];
+            const prepTasks = caseTasks.filter(t => prerequisiteTaskTitles.includes(t.title));
+            const allPrepTasksDone = prepTasks.length > 0 && prepTasks.every(t => t.status === TASK_STATUS.DONE);
+
+            if (allPrepTasksDone) {
+                // Action: Advance the status.
+                updateOnboardingStatus(caseId, ONBOARDING_STATUS.WAITING_ARRIVAL);
+            }
+            break;
+
+        case ONBOARDING_STATUS.WAITING_ARRIVAL:
+            // Condition: Is the welcome meeting task done?
+            const welcomeMeetingTask = caseTasks.find(t => t.title.includes('Conduct Welcome Meeting'));
+            if (welcomeMeetingTask && welcomeMeetingTask.status === TASK_STATUS.DONE) {
+                // Action: Advance the status.
+                updateOnboardingStatus(caseId, ONBOARDING_STATUS.IN_TRAINING);
+            }
+            break;
+
+        case ONBOARDING_STATUS.IN_TRAINING:
+            // Condition: Is the training task done?
+            const trainingTask = caseTasks.find(t => t.title.includes('Conduct professional training'));
+            if (trainingTask && trainingTask.status === TASK_STATUS.DONE) {
+                // Action: Advance the status.
+                updateOnboardingStatus(caseId, ONBOARDING_STATUS.COMPLETE);
+            }
+            break;
     }
 }
 // endregion
