@@ -28,8 +28,7 @@
     "push": "npm run build && clasp push",
     "test": "jest",
     "dev": "cd src/frontend && node run dev",
-    "docs:code": "typedoc --name \"My GAS Project\" --entryPointStrategy expand --exclude \"**/node_modules/**\" --out ./docs/code src",
-    "docs:tests": "typedoc --name \"My GAS Project - Tests\" --entryPointStrategy expand --exclude \"**/node_modules/**\" --out ./docs/tests tests",
+    "docs:code": "typedoc --name \"Pedro Sanchez Bachelor Project\" --entryPointStrategy expand --exclude \"**/node_modules/**\" --out ./docs/code src",
     "test:coverage": "jest --coverage"
   }
 }
