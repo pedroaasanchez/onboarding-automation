@@ -14,7 +14,7 @@ const mockApi = {
     return this;
   },
   
-  // Mock your server functions
+  // Mock server functions
   getOnboardings() {
     this.dataToReturn = mockCases;
   },

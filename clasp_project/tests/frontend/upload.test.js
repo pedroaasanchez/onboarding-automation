@@ -1,4 +1,4 @@
-// We import the single public function from our module.
+// import the single public function from the module.
 import { initialize } from '../../src/frontend/js/upload.js';
 
 // A helper function to wait for async DOM updates to complete
@@ -146,7 +146,7 @@ describe('Upload Page (upload.js)', () => {
   });
 
   describe('File Upload Functionality', () => {
-    // For this group of tests, we first load a case successfully.
+    // For this group of tests, first load a case successfully.
     beforeEach(async () => {
       initialize();
       document.getElementById('case-search-input').value = 'C-123';
@@ -172,7 +172,7 @@ describe('Upload Page (upload.js)', () => {
       const expectedFileObject = {
         name: 'passport.pdf',
         mimeType: 'application/pdf',
-        bytes: [0, 0, 0, 0, 0, 0, 0, 0] // From our mocked FileReader
+        bytes: [0, 0, 0, 0, 0, 0, 0, 0]
       };
       expect(google.script.run.handleDocumentUpload).toHaveBeenCalledWith('C-123', 'Passport', expectedFileObject);
       expect(document.getElementById('message-area').textContent).toContain('Document successfully uploaded');

@@ -624,7 +624,8 @@ export function markTaskAsDone(taskId) {
 // region Private Automation Handlers
 
 /**
- * [PUBLIC] Updates the status for a case and triggers the next set of automations.
+ * Updates the status for a case and triggers the next set of automations.
+ * @public
  * This is the central function for advancing the onboarding workflow.
  * @param {string} caseId The ID of the case to update.
  * @param {string} newStatus The new status from the ONBOARDING_STATUS constants.
@@ -905,7 +906,7 @@ function checkAndAdvanceOnboardingStatus_(caseId) {
     const caseDetails = getRowById_(SHEET_NAMES.CASES, caseId);
     if (!caseDetails) return;
 
-    // We need all the tasks for this case to check their statuses
+    // all the tasks for this case needed to check their statuses
     const allTasks = getAllRows_(SHEET_NAMES.TASKS);
     const taskIds = _safeJsonParse(caseDetails.checklist, []);
     const caseTasks = allTasks.filter(t => taskIds.includes(t.id));
@@ -957,7 +958,8 @@ function checkAndAdvanceOnboardingStatus_(caseId) {
 // region Daily Trigger
 
 /**
- * [PUBLIC] Main function to be run on a daily time-based trigger.
+ * Main function to be run on a daily time-based trigger.
+ * @public
  * Its only job is to handle time-sensitive pre-arrival communications.
  */
 export function dailyOnboardingCheck() {

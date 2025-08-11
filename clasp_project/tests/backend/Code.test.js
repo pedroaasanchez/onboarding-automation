@@ -19,8 +19,6 @@ global.console = {
     error: jest.fn(),
 };
 
-// Your production code calls `processNewOnboardingCase` as if it's a global function.
-// We must simulate that behavior by attaching our mock to the global scope for the tests.
 global.processNewOnboardingCase = Controller.processNewOnboardingCase;
 
 describe('onFormSubmit', () => {

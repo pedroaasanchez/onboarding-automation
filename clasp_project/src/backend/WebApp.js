@@ -43,7 +43,8 @@ export function doGet(e) {
 }
 
 /**
- * [PRIVATE] Checks if the active user is authorized based on the central config.
+ * Checks if the active user is authorized based on the central config.
+ * @private
  * @returns {boolean} True if the user is an admin, false otherwise.
  */
 function isUserAuthorized_() {
@@ -68,7 +69,8 @@ function isUserAuthorized_() {
 }
 
 /**
- * [PRIVATE] Creates and returns a simple "Access Denied" HTML page.
+ * Creates and returns a simple "Access Denied" HTML page.
+ * @private
  * @returns {GoogleAppsScript.HTML.HtmlOutput}
  */
 function showAccessDeniedPage_() {

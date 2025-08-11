@@ -1,4 +1,4 @@
-// We ONLY import the single public function from our module.
+// import the single public function from the module.
 import { initialize } from '../../src/frontend/js/index.js';
 
 // A helper function to wait for async DOM updates to complete

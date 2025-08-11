@@ -6,9 +6,6 @@ let sortState = { column: 'id', direction: 'asc' };
 let WEB_APP_URL = '';
 
 // --- INITIALIZATION ---
-
-// 1. All the code that was inside your 'load' event listener
-//    is now wrapped in this new, EXPORTED function.
 export function initialize() {
   google.script.run.withSuccessHandler(function(url) {
     WEB_APP_URL = url;
@@ -34,12 +31,7 @@ export function initialize() {
   }).getFormUrl();
 }
 
-// 2. This line makes sure your app still works in the browser
-//    by calling the new function when the page loads.
 window.addEventListener('load', initialize);
-
-
-// --- All your other functions below remain exactly the same ---
 
 function initialLoad(casesFromServer) {
   allCases = casesFromServer;
