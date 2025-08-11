@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <title>Onboarding Dashboard</title>
+</head>
+
+<body class="bg-gray-100 text-gray-800">
+  <div class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+    <!-- Header -->
+    <header class="flex items-center justify-between pb-6 border-b border-gray-200">
+      <div class="flex items-center gap-4">
+        <svg class="w-10 h-10 text-red-700" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+          stroke-width="1.5" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round"
+            d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0012 9.75c-2.551 0-5.056.2-7.5.582V21M3 21h18M12 6.75h.008v.008H12V6.75z" />
+        </svg>
+        <h1 class="text-2xl sm:text-3xl font-bold text-gray-900">Onboarding Dashboard</h1>
+      </div>
+    </header>
+    <!-- Main Content -->
+    <main class="mt-6">
+      <!-- Control Bar -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <div class="md:col-span-1 text-gray-600">Welcome, <span id="user-name" class="font-medium">loading...</span>
+        </div>
+        <div class="md:col-span-1 relative">
+          <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+            <svg class="w-5 h-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+              stroke-width="1.5" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+            </svg>
+          </div>
+          <input type="search" id="search-bar" class="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md"
+            placeholder="Search cases...">
+        </div>
+        <div class="md:col-span-1 flex justify-end">
+          <a id="new-case-link" href="#" target="_blank"
+            class="inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700">
+            <svg class="w-5 h-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+              stroke-width="1.5" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            New Onboarding Case
+          </a>
+        </div>
+      </div>
+      <!-- Table -->
+      <div class="bg-white shadow-md rounded-lg overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+              <tr>
+                <th
+                  class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header"
+                  data-sort="id">Case ID</th>
+                <th
+                  class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header"
+                  data-sort="full_name">Full Name</th>
+                <th
+                  class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header"
+                  data-sort="office">Office</th>
+                <th
+                  class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header"
+                  data-sort="supervisor">Supervisor</th>
+                <th
+                  class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header"
+                  data-sort="status">Status</th>
+              </tr>
+            </thead>
+            <tbody id="dashboard-table-body" class="bg-white divide-y divide-gray-200">
+              <tr>
+                <td colspan="5" class="px-6 py-4 text-center text-gray-500">Loading data...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+    <!-- Footer -->
+    <footer class="mt-8 pt-6 border-t border-gray-200">
+      <div class="flex flex-col md:flex-row justify-between items-center text-sm text-gray-500">
+        <p>&copy; 2025 Pedro Sanchez Bachelor Project. All rights reserved.</p>
+        <div class="flex gap-4 mt-4 md:mt-0">
+          <a href="#" class="hover:text-gray-700">Disclaimer</a>
+          <a href="#" class="hover:text-gray-700">Privacy Policy</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+  <script type="module">
+    // Vite automatically provides this `import.meta.env.DEV` variable.
+    // It's `true` when running `npm run dev`, and `false` after you build.
+    if (import.meta.env.DEV) {
+      // If we're in development, create a fake `window.google` object
+      // using our mock file.
+      window.google = (await import('/js/google-mock.js')).google;
+    }
+  </script>
+  <script type="module" src="/js/index.js"></script>
+</body>
+
+</html>

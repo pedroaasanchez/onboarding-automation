@@ -1,0 +1,105 @@
+@startuml
+title Onboarding-Prozess für Praktikant:innen
+skinparam activity {
+    ArrowColor Black
+    BorderColor Black
+}
+
+|Intern|
+|Berlin Admin|
+|Koordinator:in im griechischen Büro|
+|IT Admin|
+|Griechenland Admin|
+|Lohnbüro|
+
+|Berlin Admin|
+start
+note right: Intern erfolgreich im Bewerbungsprozess
+:Willkommens-Email an Intern schicken;
+
+|Intern|
+:Willkommens-Email empfangen und sich\nin die NGO-Systemen einlesen;
+:Dokumente nach Berlin schicken;
+note left: z.B. Learning Agreement für Erasmus+
+
+|Berlin Admin|
+if (Dokumente fehlen?) then (ja)
+    :Dokumente von Intern anfragen;
+    |Intern|
+    :Richtige Dokumente sammeln und nach Berlin schicken;
+    |Berlin Admin|
+    :Dokumente erfassen und evtl. weitere Dokumente freigeben;
+endif
+
+|Intern|
+:Freiwilligenvereinbarung unterschreiben;
+
+|Griechenland Admin|
+:Unterschriebene Dokumente empfangen;
+
+fork
+    |Griechenland Admin|
+    :Persönliche Daten für das\nLohnbüro vorbereiten;
+    note right: z.B. Vor- und Nachnamen, IBAN, private Email-Adresse, etc
+    :Intern beim Lohnbüro anmelden;
+
+    |Lohnbüro|
+    :Registrierung des Intern\nbei den zuständigen Behörden;
+    stop
+
+fork again
+    |Griechenland Admin|
+    :Berlin Admin über die\nerhaltenen Dokumente informieren;
+
+    |Berlin Admin|
+    :Gr. Office Koordinator:in über das\nAnkommen des Intern erinnern;
+    note left: Mindestens 2 Wochen\nvor dem Ankommen
+
+    |Koordinator:in im griechischen Büro|
+    fork
+        if (intern nicht kontaktiert?) then (ja)
+            :Intern kontaktieren;
+        endif
+
+    fork again
+        if (Schlüssel für Intern\nnicht vorhanden?) then (ja)
+            :Schlüssel machen lassen;
+        endif
+
+    fork again
+        if (Fehlende IT-Werkzeuge?) then (ja)
+            :IT Admin über fehlende\nAusstattung bzw. Anwendungen\ninformieren;
+            
+            |IT Admin|
+            fork
+                if (Hardware fehlt?) then (ja)
+                    :Fehlende Hardware an\ndas Büro zuschicken;
+                endif
+            fork again
+                if (Hardware vorhanden, aber\nnicht richtig eingerichtet?) then (ja)
+                    :Fehlende Software installieren\nbzw. einrichten;
+                endif
+            end fork
+        endif
+
+    |Koordinator:in im griechischen Büro|
+    end fork
+    
+    :Willkommensmeeting vorbereiten;
+
+    fork
+        |Intern|
+        :An Willkommensmeeting teilnehmen;
+    fork again
+        |Koordinator:in im griechischen Büro|
+        :Meeting durchführen\n- Team vorstellen\n- Büro vorstellen\n- Insel-Infos geben\n- Wiki-Training zeigen;
+        note left: Wenn möglich, auch mit Teilnahme des/der vorherigen Intern
+    end fork
+
+    |Intern|
+    :Einarbeitung mit betreuender Person;
+    note left: Dauert circa eine Woche
+    
+    end
+
+@enduml

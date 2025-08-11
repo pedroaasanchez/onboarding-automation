@@ -1,0 +1,45 @@
+@startuml
+title Detailliertes Komponentendiagramm der Onboarding-Lösung
+
+skinparam componentStyle uml2
+
+package "Onboarding Prototyp (mit Google Workspace)" {
+    
+    package "Frontend" {
+        [Google Sites] as Sites
+        [Google Forms] as Forms
+    }
+
+    package "Backend" {
+        [Google Apps Script] as BackendLogic
+        [Google Sheets / Docs] as DataLayer
+    }
+}
+
+package "Google Workspace APIs (intern)" {
+  [Google Drive API] as DriveAPI
+  [Google Calendar API] as CalendarAPI
+  [Google Mail API] as MailAPI
+}
+
+package "Externe System-APIs (fakultativ)" {
+    [Nextcloud API] as NextcloudAPI
+    [Podio API] as PodioAPI
+    [Okta SSO API] as OktaAPI
+}
+
+Sites -- BackendLogic : nutzt
+Forms -- BackendLogic : übermittelt Daten an
+
+BackendLogic -- DataLayer : liest/schreibt Daten
+
+BackendLogic ..> DriveAPI : ruft auf
+BackendLogic ..> CalendarAPI : ruft auf
+BackendLogic ..> MailAPI : ruft auf
+
+BackendLogic .[dashed].> NextcloudAPI : ruft auf (fakultativ)
+BackendLogic .[dashed].> PodioAPI : ruft auf (fakultativ)
+BackendLogic .[dashed].> OktaAPI : ruft auf (fakultativ)
+
+
+@enduml
