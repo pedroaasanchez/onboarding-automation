@@ -34,6 +34,19 @@ jest.mock("../../src/backend/Database", () => ({
   appendRow_: jest.fn(),
 }), { virtual: true });
 
+// Mock the new Config.js dependency
+jest.mock("../../src/backend/Config", () => ({
+  Config: {
+    GROUP_EMAILS: {
+      PAYROLL: 'payroll@example.com',
+      IT_ADMIN: 'it@example.com',
+      BERLIN_ADMIN: 'berlin@example.com',
+      GREEK_ADMIN: 'greece@example.com',
+      getSupervisorGroup: (office) => office ? `supervisors-${office}@example.com` : null,
+    }
+  }
+}), { virtual: true });
+
 // Mock global Utilities object used by the code
 global.Utilities = {
   newBlob: jest.fn((bytes, mimeType, name) => ({ bytes, mimeType, name })),
@@ -49,6 +62,7 @@ global.console = {
 // Now, require the mocked modules to get handles to the mock functions
 const APIs = require("../../src/backend/APIs");
 const Database = require("../../src/backend/Database");
+const { Config } = require("../../src/backend/Config");
 
 // Finally, require the module-under-test
 const Controller = require("../../src/backend/Controller");
@@ -161,6 +175,40 @@ describe('Controller', () => {
       expect(result).toBeNull();
       // 2. Verify that the specific error message was logged.
       expect(console.error).toHaveBeenCalledWith('Error in getOnboardingDetails for caseId C-Error: Database query failed');
+    });
+
+    it('should log a critical error but continue loading if Podio fetch fails', () => {
+      // ARRANGE
+      const localMockCase = {
+        id: 'C1',
+        organization_email: 'test@example.org',
+        document_checklist: '{"Bank Details": {"status": "approved", "fileId": "file123"}}'
+      };
+      Database.getRowById_.mockReturnValue(localMockCase);
+      Database.getAllRows_.mockReturnValue([]); // No tasks for this test
+
+      const podioError = new Error('Podio API is offline');
+      // Simulate that one of the Podio API calls throws an error.
+      APIs.getAssignedDevicesFromPodio_.mockImplementation(() => {
+        throw podioError;
+      });
+
+      // ACT
+      const result = Controller.getOnboardingDetails('C1');
+
+      // ASSERT
+      // 1. Verify that the specific CRITICAL error message was logged.
+      expect(console.error).toHaveBeenCalledWith('CRITICAL: Failed to fetch data from Podio API for case C1. Error: Podio API is offline. The page will load without inventory data.');
+
+      // 2. Verify that the function did not fail completely and still returned the case object.
+      expect(result).not.toBeNull();
+
+      // 3. Verify that the assigned_items property was set to an empty array as a fallback.
+      expect(result.assigned_items).toEqual([]);
+
+      // 4. Verify that other parts of the function (like processing documents) still completed.
+      // This will now pass because we are using a clean mock object.
+      expect(result.document_checklist['Bank Details'].fileUrl).toBeDefined();
     });
   });
 
@@ -715,12 +763,16 @@ describe('Controller', () => {
       Controller.updateOnboardingStatus(caseId, 'Complete');
 
       // ASSERT
-      // 1. Verify the completion email was sent to the stakeholder email from the constants.
-      expect(APIs.sendEmailFromTemplate_).toHaveBeenCalledWith(
-        'pedroaasanchez@gmail.com', // This is the TEST_EMAIL from your constants
-        'onboarding-complete-notification',
-        expect.any(Object)
-      );
+      // 1. Verify the completion email was sent to all stakeholders from the mock Config.
+      const stakeholderEmails = ['payroll@example.com', 'it@example.com', 'berlin@example.com', 'greece@example.com'];
+      expect(APIs.sendEmailFromTemplate_).toHaveBeenCalledTimes(stakeholderEmails.length);
+      stakeholderEmails.forEach(email => {
+        expect(APIs.sendEmailFromTemplate_).toHaveBeenCalledWith(
+          email,
+          'onboarding-complete-notification',
+          expect.any(Object)
+        );
+      });
 
       // 2. Verify the status was updated.
       expect(Database.updateCell_).toHaveBeenCalledWith('OnboardingCases', caseId, 'status', 'Complete');
@@ -970,10 +1022,10 @@ describe('Controller', () => {
       expect(Database.updateCell_).toHaveBeenCalledWith('OnboardingCases', caseId, 'checklist', '["T-1722855600000"]');
 
 
-      // 3. Verify notifications were sent to the correct group
+      // 3. Verify notifications were sent to the correct group from the mock Config
       expect(APIs.createCalendarEvent_).toHaveBeenCalled();
       expect(APIs.sendEmailFromTemplate_).toHaveBeenCalledWith(
-        'pedroaasanchez@gmail.com', // Corresponds to GROUP_EMAIL_MAP.BERLIN_ADMIN
+        'berlin@example.com', // This now correctly matches the mock Config
         'new-task-notification',
         expect.any(Object)
       );
@@ -1005,6 +1057,9 @@ describe('Controller', () => {
 
     // Edge Case: Owner group not found
     it('should create a task but warn if the owner group is not found', () => {
+      // ARRANGE:
+      // To trigger the warning, we must simulate a case where getSupervisorGroup returns null.
+      // According to our mock, this happens when the case has no office.
       const mockCaseWithoutOffice = { ...mockCase, office: null };
       Database.getRowById_.mockReturnValue(mockCaseWithoutOffice);
 
@@ -1678,7 +1733,7 @@ describe('Controller', () => {
     });
   });
 
-// --- Test Suite for handlePreArrivalCommunication_ (via dailyOnboardingCheck) ---
+  // --- Test Suite for handlePreArrivalCommunication_ (via dailyOnboardingCheck) ---
   describe('handlePreArrivalCommunication_', () => {
     const caseId = 'C-123';
     const mockCase = {

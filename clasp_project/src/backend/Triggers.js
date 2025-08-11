@@ -20,10 +20,6 @@ function getOnboardingDetails(caseId) {
   return exports.getOnboardingDetails(caseId);
 }
 
-function checkAndAssignInventory(caseId) {
-  return exports.checkAndAssignInventory(caseId);
-}
-
 function getOnboardings(){
   return exports.getOnboardings();
 }

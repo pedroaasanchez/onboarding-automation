@@ -9,6 +9,7 @@ export default {
         'src/**/*.{js,ts}',
         '!src/**/*.d.ts',
         '!src/backend/Triggers.js',
+        '!src/backend/Config.js',
         '!src/backend/index.js',
         '!src/frontend/build.js',
         '!src/frontend/vite.config.js',
