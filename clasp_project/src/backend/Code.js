@@ -1,3 +1,5 @@
+import { processNewOnboardingCase } from './Controller';
+
 /**
  * This function runs when a user submits the Google Form.
  * It parses the form data and passes it to the database function.

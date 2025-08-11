@@ -5,6 +5,9 @@
  */
 
 // region Imports
+
+import { Config } from './Config'; // Import the central configuration
+
 import {
     saveFileToDrive_,
     createCalendarEvent_,
@@ -37,21 +40,6 @@ const SHEET_NAMES = {
 const DOCUMENT_TYPES = {
     PRE_AGREEMENT: ['Bank Details', 'Learning Agreement'],
     POST_AGREEMENT: ['Signed Volunteer Agreement'],
-};
-
-const TEST_EMAIL = 'admin@example.com'; // For development
-
-// !!!!!!!! THIS NEEDS TO BE REPLACED BY ACTUAL GOOGLE GROUPS EMAIL ADDRESSES FOR PRODUCTION !!!!!!!!!
-//  Central map for all role-based group emails
-const GROUP_EMAIL_MAP = {
-    PAYROLL: TEST_EMAIL, //'payroll-team@example.org',
-    IT_ADMIN: TEST_EMAIL, //'it-support@example.org',
-    BERLIN_ADMIN: TEST_EMAIL, //'berlin-admin@example.org',
-    GREEK_ADMIN: TEST_EMAIL, //'greek-admin@example.org',
-    getSupervisorGroup: (office) => {
-        if (!office) return null;
-        return TEST_EMAIL; //`supervisors-${office.toLowerCase()}@example.org`;
-    },
 };
 
 const ONBOARDING_STATUS = {
@@ -178,11 +166,17 @@ export function getOnboardingDetails(caseId) {
         }
 
         // Populate assigned devices
-        if (caseDetails.organization_email) {
-            const assignedDevices = getAssignedDevicesFromPodio_(caseDetails.organization_email) || [];
-            const assignedLogistics = getAssignedLogisticsFromPodio_(caseDetails.organization_email) || [];
-            caseDetails.assigned_items = [...assignedDevices, ...assignedLogistics];
-        } else {
+        try {
+            if (caseDetails.organization_email) {
+                const assignedDevices = getAssignedDevicesFromPodio_(caseDetails.organization_email) || [];
+                const assignedLogistics = getAssignedLogisticsFromPodio_(caseDetails.organization_email) || [];
+                caseDetails.assigned_items = [...assignedDevices, ...assignedLogistics];
+            } else {
+                caseDetails.assigned_items = [];
+            }
+        } catch (e) {
+            /** @type {Error|import('gaxios').GaxiosError} */
+            console.error(`CRITICAL: Failed to fetch data from Podio API for case ${caseId}. Error: ${e.message}. The page will load without inventory data.`);
             caseDetails.assigned_items = [];
         }
 
@@ -240,7 +234,7 @@ export function addCase(caseData) {
 
     const firstName = caseData.firstName.toLowerCase().replace(/[^a-z0-9]/g, '');
     const lastName = caseData.lastName.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const organizationEmail = `${firstName}.${lastName}@example.org`; // Your domain here
+    const organizationEmail = `${firstName}.${lastName}@example.org`;
 
     const documentChecklist = {};
     DOCUMENT_TYPES.PRE_AGREEMENT.forEach(docName => {
@@ -289,7 +283,7 @@ export function submitDocumentForReview(caseId, documentName, fileObject) {
     const fileBlob = Utilities.newBlob(fileObject.bytes, fileObject.mimeType, fileObject.name);
     const newFileId = saveFileToDrive_(caseId, fileBlob);
     if (!newFileId) {
-        return null; 
+        return null;
     }
     documentState.status = DOCUMENT_STATUS.SUBMITTED;
     documentState.fileId = newFileId;
@@ -303,7 +297,6 @@ export function submitDocumentForReview(caseId, documentName, fileObject) {
  * Adds a new task, creates a calendar event, and sends a notification.
  * @param {string} caseId The ID of the case this task belongs to.
  * @param {Object} taskData The data for the new task.
- * @returns {Object} The newly created task object.
  */
 export function addTask(caseId, taskData) {
     const mandatoryFields = { title: taskData.title, owner: taskData.owner, dueDate: taskData.dueDate };
@@ -325,6 +318,7 @@ export function addTask(caseId, taskData) {
 
     const targetCase = getRowById_(SHEET_NAMES.CASES, caseId);
     let recipientGroup = null;
+    const GROUP_EMAIL_MAP = Config.GROUP_EMAILS;
     if (taskData.owner === 'IT Admin') {
         recipientGroup = GROUP_EMAIL_MAP.IT_ADMIN;
     } else if (taskData.owner === 'Berlin Admin') {
@@ -504,7 +498,7 @@ export function findCaseByTerm(searchTerm) {
  * @param {string} caseId The ID of the case.
  * @param {string} documentName The name of the document being uploaded.
  * @param {Object} fileObject A simple object with file data from the client.
- * @returns {Object} The new task object created for the admin review.
+ * @returns {Boolean} True, if successful
  */
 export function handleDocumentUpload(caseId, documentName, fileObject) {
     if (fileObject.mimeType !== 'application/pdf') {
@@ -530,7 +524,9 @@ export function handleDocumentUpload(caseId, documentName, fileObject) {
         body: `Please review the submitted document here: ${fileUrl}`,
     };
 
-    return addTask(caseId, reviewTask);
+    addTask(caseId, reviewTask);
+
+    return true;
 }
 
 /**
@@ -567,30 +563,21 @@ export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
         documentState.status = DOCUMENT_STATUS.APPROVED;
 
         if (documentName === DOCUMENT_TYPES.POST_AGREEMENT[0]) {
-            const payrollEmails = getRoleEmails_(GROUP_EMAIL_MAP.PAYROLL);
-
-            // Get the file ID for the bank document from the checklist.
+            const payrollEmails = getRoleEmails_(Config.GROUP_EMAILS.PAYROLL);
             const bankDocFileId = checklist['Bank Details']?.fileId;
-            const bankDocLink = bankDocFileId
-                ? `https://drive.google.com/file/d/${bankDocFileId}`
-                : 'Bank document not found or not uploaded.';
-
-            // Prepare the new set of placeholders for the payroll_registration template.
+            const bankDocLink = bankDocFileId ? `https://drive.google.com/file/d/${bankDocFileId}` : 'Bank document not found or not uploaded.';
             const placeholders = {
                 '{{FULL_NAME}}': targetCase.full_name,
                 '{{START_DATE}}': new Date(targetCase.intern_starting_date).toLocaleDateString('de-DE'),
                 '{{PRIVATE_EMAIL}}': targetCase.private_email,
                 '{{BANK_DOC}}': bankDocLink,
             };
-
-            // Send the email using the new template.
             payrollEmails.forEach(email => {
                 if (bankDocFileId) {
                     setUpAccessToFile_(bankDocFileId, email, 'viewer');
                 }
                 sendEmailFromTemplate_(email, 'payroll_registration', placeholders);
             });
-
             updateOnboardingStatus(targetCase.id, ONBOARDING_STATUS.ARRIVAL_PREP);
         }
     } else {
@@ -875,6 +862,7 @@ function handleOnboardingCompletion_(caseDetails, caseTasks) {
         };
 
         // Get all email values from the map, filtering out any functions
+        const GROUP_EMAIL_MAP = Config.GROUP_EMAILS;
         const stakeholderEmails = Object.values(GROUP_EMAIL_MAP).filter(
             value => typeof value === 'string'
         );

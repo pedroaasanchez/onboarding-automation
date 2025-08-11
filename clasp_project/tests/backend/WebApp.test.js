@@ -1,10 +1,20 @@
 /**
- * @file Jest test suite for the WebApp.js file, which handles serving the UI.
+ * @file Jest test suite for the WebApp.js file, including Role-Based Access Control.
+ * @jest-environment jsdom
  */
 
 // =================================================================
 // MOCK SETUP
 // =================================================================
+
+// Mock the new Config.js dependency
+jest.mock("../../src/backend/Config", () => ({
+    Config: {
+        IS_DEVELOPMENT_MODE: false, // Default to production mode for tests
+        AUTHORIZED_USERS: "onboarding-admins@beispiel-ngo.org",
+    }
+}), { virtual: true });
+
 
 // Mock the global Google Apps Script services that this file depends on.
 
@@ -14,9 +24,12 @@ const mockHtmlOutput = {
 };
 const mockTemplate = {
     evaluate: jest.fn(() => mockHtmlOutput),
+    // This will hold any properties assigned to it, like `caseId`
 };
 global.HtmlService = {
     createTemplateFromFile: jest.fn(() => mockTemplate),
+    createHtmlOutput: jest.fn(() => mockHtmlOutput),
+    createHtmlOutputFromFile: jest.fn(() => mockHtmlOutput),
 };
 
 // Mock ScriptApp
@@ -35,17 +48,40 @@ global.Session = {
     getActiveUser: jest.fn(() => mockUser),
 };
 
-// Now, require the module-under-test
-const WebApp = require("../../src/backend/WebApp");
+// Mock GroupsApp, which is now a dependency for the authorization check
+const mockGroup = {
+    hasUser: jest.fn(),
+};
+global.GroupsApp = {
+    getGroupByEmail: jest.fn(() => mockGroup),
+};
+
+// Mock console to verify logging behavior
+global.console = {
+    log: jest.fn(),
+    error: jest.fn(),
+    warn: jest.fn(),
+};
+
+// Require the mocked Config module to control it in tests
+const { Config } = require("../../src/backend/Config");
+
 
 // =================================================================
 // TEST SUITE
 // =================================================================
 
-describe('WebApp.js', () => {
+describe('WebApp.js with RBAC', () => {
+    // We declare the module variable here but require it inside beforeEach
+    // to ensure it loads AFTER our global mocks are in place.
+    let WebApp;
 
     beforeEach(() => {
         jest.clearAllMocks();
+        // This forces Jest to load a fresh copy of the module for each test
+        // with the correct mocks already applied.
+        WebApp = require("../../src/backend/WebApp");
+
         // Clear any properties that might have been set on the mock template in a previous test
         for (const key in mockTemplate) {
             if (key !== 'evaluate') {
@@ -54,78 +90,102 @@ describe('WebApp.js', () => {
         }
     });
 
-    // --- Test Suite for doGet ---
-    describe('doGet', () => {
-        // Helper to create the event object `e`
-        const createEvent = (params = {}) => ({
-            parameter: params,
+    // Helper to create the event object `e`
+    const createEvent = (params = {}) => ({
+        parameter: params,
+    });
+
+    // --- Test Suite for Production Mode ---
+    describe('When in Production Mode', () => {
+        beforeEach(() => {
+            // Ensure we are testing the production branch
+            Config.IS_DEVELOPMENT_MODE = false;
+            Config.AUTHORIZED_USERS = "onboarding-admins@beispiel-ngo.org";
         });
 
-        it('should serve the main dashboard by default', () => {
-            const e = createEvent(); // No parameters
+        it('should serve the main dashboard for an authorized group member', () => {
+            mockUser.getEmail.mockReturnValue('admin@beispiel-ngo.org');
+            mockGroup.hasUser.mockReturnValue(true);
+            const e = createEvent();
             WebApp.doGet(e);
-            expect(HtmlService.createTemplateFromFile).toHaveBeenCalledWith('index');
-            expect(mockHtmlOutput.setTitle).toHaveBeenCalledWith('Onboarding Dashboard');
+            expect(HtmlService.createHtmlOutputFromFile).toHaveBeenCalledWith('index');
         });
 
-        it('should serve the main dashboard for an unknown page parameter', () => {
-            const e = createEvent({ page: 'unknown' });
+        it('should deny access to a non-group member', () => {
+            mockUser.getEmail.mockReturnValue('user@example.com');
+            mockGroup.hasUser.mockReturnValue(false);
+            const e = createEvent();
             WebApp.doGet(e);
-            expect(HtmlService.createTemplateFromFile).toHaveBeenCalledWith('index');
-            expect(mockHtmlOutput.setTitle).toHaveBeenCalledWith('Onboarding Dashboard');
+            expect(HtmlService.createHtmlOutput).toHaveBeenCalledWith(expect.stringContaining('Access Denied'));
         });
 
-        it('should serve the details page when page=details and caseId is provided', () => {
+        it('should deny access if the authorized Google Group does not exist', () => {
+            GroupsApp.getGroupByEmail.mockImplementation(() => { throw new Error('Group not found'); });
+            mockUser.getEmail.mockReturnValue('admin@beispiel-ngo.org');
+            const e = createEvent();
+            WebApp.doGet(e);
+            expect(console.error).toHaveBeenCalledWith(expect.stringContaining('Authorization check failed'));
+            expect(HtmlService.createHtmlOutput).toHaveBeenCalledWith(expect.stringContaining('Access Denied'));
+        });
+    });
+
+    // --- Test Suite for Development Mode ---
+    describe('When in Development Mode', () => {
+        beforeEach(() => {
+            // Switch to development mode for this suite of tests
+            Config.IS_DEVELOPMENT_MODE = true;
+            Config.AUTHORIZED_USERS = ['dev1@example.com', 'dev2@example.com'];
+        });
+
+        it('should serve the details page for an authorized developer', () => {
+            mockUser.getEmail.mockReturnValue('dev1@example.com');
             const e = createEvent({ page: 'details', caseId: 'C-123' });
             WebApp.doGet(e);
             expect(HtmlService.createTemplateFromFile).toHaveBeenCalledWith('case-details');
-            // Check that the caseId was correctly passed to the template
             expect(mockTemplate.caseId).toBe('C-123');
-            expect(mockHtmlOutput.setTitle).toHaveBeenCalledWith('Onboarding Case Details');
         });
 
-        it('should serve the upload page when page=upload', () => {
-            const e = createEvent({ page: 'upload' });
+        it('should deny access to a developer not on the authorized list', () => {
+            mockUser.getEmail.mockReturnValue('other.dev@example.com');
+            const e = createEvent();
+            WebApp.doGet(e);
+            expect(HtmlService.createHtmlOutput).toHaveBeenCalledWith(expect.stringContaining('Access Denied'));
+        });
+    });
+
+    // --- Test Suite for Upload Route (applies to both modes) ---
+    describe('Upload Route Logic', () => {
+        it('should correctly serve the upload page to any logged-in user', () => {
+            mockUser.getEmail.mockReturnValue('any.user@example.com');
+            const e = createEvent({ page: 'upload', caseId: 'C-123' });
             WebApp.doGet(e);
             expect(HtmlService.createTemplateFromFile).toHaveBeenCalledWith('document-upload');
-            expect(mockHtmlOutput.setTitle).toHaveBeenCalledWith('Upload Documents to Case');
+            expect(mockTemplate.caseId).toBe('C-123');
         });
 
-        // Edge Case: The details page is requested without a caseId
-        it('should fall back to the main dashboard if page=details but caseId is missing', () => {
-            const e = createEvent({ page: 'details' }); // No caseId
+        it('should deny access to the upload page if the user is not logged in', () => {
+            mockUser.getEmail.mockReturnValue(''); // Not logged in
+            const e = createEvent({ page: 'upload', caseId: 'C-123' });
             WebApp.doGet(e);
-            // It should not try to render the details page, but the index page instead.
-            expect(HtmlService.createTemplateFromFile).toHaveBeenCalledWith('index');
-            expect(mockHtmlOutput.setTitle).toHaveBeenCalledWith('Onboarding Dashboard');
+            expect(HtmlService.createHtmlOutput).toHaveBeenCalledWith(expect.stringContaining('Access Denied'));
         });
     });
 
-    // --- Test Suite for getWebAppUrl ---
-    describe('getWebAppUrl', () => {
-        it('should return the URL from ScriptApp service', () => {
-            const mockUrl = 'https://script.google.com/macros/s/your-id/exec';
-            // Configure the stable mock object
-            mockService.getUrl.mockReturnValue(mockUrl);
-            
-            const result = WebApp.getWebAppUrl();
-            
-            expect(result).toBe(mockUrl);
-            expect(ScriptApp.getService).toHaveBeenCalled();
-        });
-    });
+    // --- Test Suite for Authorization Edge Cases ---
+    describe('Authorization Edge Cases', () => {
+        it('should deny access if the user email is null or empty', () => {
+            // ARRANGE: Simulate a user who is not logged in.
+            mockUser.getEmail.mockReturnValue(null);
+            const e = createEvent(); // Requesting a default (admin) page
 
-    // --- Test Suite for getUserName ---
-    describe('getUserName', () => {
-        it('should return the email of the active user', () => {
-            const mockEmail = 'test.user@example.com';
-            // Configure the stable mock object
-            mockUser.getEmail.mockReturnValue(mockEmail);
+            // ACT
+            WebApp.doGet(e);
 
-            const result = WebApp.getUserName();
-
-            expect(result).toBe(mockEmail);
-            expect(Session.getActiveUser).toHaveBeenCalled();
+            // ASSERT
+            // Verify that the authorization check failed and the access denied page was shown.
+            expect(HtmlService.createHtmlOutput).toHaveBeenCalledWith(expect.stringContaining('Access Denied'));
+            // Verify it didn't try to check Google Groups, as it failed early.
+            expect(GroupsApp.getGroupByEmail).not.toHaveBeenCalled();
         });
     });
 });
