@@ -9,7 +9,7 @@ const SCRIPT_PROPERTIES = PropertiesService.getScriptProperties();
 // --- Environment Switch ---
 // Set to 'true' for development/testing to use test emails and bypass group checks.
 // Set to 'false' for production to use real Google Group emails.
-const IS_DEVELOPMENT_MODE = true;
+const IS_DEVELOPMENT_MODE = SCRIPT_PROPERTIES.getProperty('DEVELOPMENT_MODE');
 
 // --- User & Group Configuration ---
 const PRODUCTION_GROUPS = {
