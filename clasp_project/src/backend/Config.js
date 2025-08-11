@@ -3,14 +3,15 @@
  * It serves as the single source of truth for environment-specific variables.
  */
 
+// Import the PropertiesService. In the live GAS environment, this is globally available.
+const SCRIPT_PROPERTIES = PropertiesService.getScriptProperties();
+
 // --- Environment Switch ---
 // Set to 'true' for development/testing to use test emails and bypass group checks.
 // Set to 'false' for production to use real Google Group emails.
 const IS_DEVELOPMENT_MODE = true;
 
 // --- User & Group Configuration ---
-const TEST_USER_EMAIL = "pedroaasanchez@gmail.com";
-
 const PRODUCTION_GROUPS = {
     ADMINS: 'onboarding-admins@beispiel-ngo.org',
     PAYROLL: 'payroll-team@beispiel-ngo.org',
@@ -19,6 +20,8 @@ const PRODUCTION_GROUPS = {
     GREECE_ADMIN: 'greece-admin@beispiel-ngo.org',
     getSupervisorGroup: (office) => `supervisors-${office.toLowerCase()}@beispiel-ngo.org`,
 };
+
+const TEST_USER_EMAIL = SCRIPT_PROPERTIES.getProperty('ADMIN_EMAIL');
 
 const DEVELOPMENT_GROUPS = {
     ADMINS: TEST_USER_EMAIL,
