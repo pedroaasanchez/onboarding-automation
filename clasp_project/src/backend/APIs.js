@@ -4,8 +4,8 @@
  * Google Workspace APIs (Gmail, Drive, Podio, etc.).
  */
 
-export const ROOT_FOLDER_NAME = 'Onboarding Cases';
-const TEMPLATES_FOLDER_NAME = 'templates';
+export const ROOT_FOLDER_NAME = 'oboarding_cases_bachelor_thesis';
+const TEMPLATES_FOLDER_NAME = 'templates_onboarding_bachelor_thesis';
 
 // region Helper Functions
 /**
@@ -168,8 +168,8 @@ export function setUpAccessToFile_(fileId, email, role) {
 
 
 /**
- * Generates a document from a .docx template and returns it as a Blob.
- * @param {string} templateName The name of the template file (e.g., 'AgreementTemplate.docx').
+ * Generates a document from a template and returns it as a Blob.
+ * @param {string} templateName The name of the template file (e.g., 'AgreementTemplate').
  * @param {string} outputFileName The desired name for the output file (without extension).
  * @param {Object<string, string>} placeholders An object of placeholders to replace.
  * @param {'application/pdf' | 'application/vnd.google-apps.document'} mimeType The desired mime type of the output file.
@@ -247,10 +247,10 @@ export function sendEmailFromTemplate_(
     );
 
     const templateFiles = emailTemplateFolder.getFilesByName(
-      `${templateName}.docx`,
+      `${templateName}`,
     );
     if (!templateFiles.hasNext()) {
-      throw new Error(`Email template "${templateName}.docx" not found.`);
+      throw new Error(`Email template "${templateName}" not found.`);
     }
     const templateFile = templateFiles.next();
     const doc = DocumentApp.openById(templateFile.getId());

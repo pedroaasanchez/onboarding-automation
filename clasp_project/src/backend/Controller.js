@@ -681,7 +681,7 @@ function generateAndSendAgreement_(caseDetails) {
         };
 
         const agreementPdf = generateDocFromTemplate_(
-            'InternshipAgreementTemplate.docx',
+            'InternshipAgreementTemplate',
             `Volunteer Agreement - ${caseDetails.full_name}`,
             placeholders,
             'application/pdf'
@@ -761,12 +761,31 @@ function handleInventoryAndFollowUpTasks_(caseDetails, caseTasks) {
 
     if (!caseDetails.inventory_check_done) {
         console.log(`Running initial inventory check for ${internName}...`);
-        const computer = getAvailableDeviceFromPodio_('Computer', location);
-        const phone = getAvailableDeviceFromPodio_('Phone', location);
-        const keys = getAvailableLogisticsFromPodio_('Keys', location);
-        if (!computer) addTask(caseId, { title: `Prepare computer for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
-        if (!phone) addTask(caseId, { title: `Prepare phone for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
-        if (!keys && supervisor) addTask(caseId, { title: `Prepare keys for ${internName}`, owner: supervisor, dueDate: arrivalDate });
+
+        try {
+            // --- ISOLATED PODIO BLOCK ---
+            const computer = getAvailableDeviceFromPodio_('Computer', location);
+            const phone = getAvailableDeviceFromPodio_('Phone', location);
+            const keys = getAvailableLogisticsFromPodio_('Keys', location);
+
+            // If items are not found in Podio, create tasks.
+            if (!computer) addTask(caseId, { title: `Prepare computer for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
+            if (!phone) addTask(caseId, { title: `Prepare phone for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
+            if (!keys && supervisor) addTask(caseId, { title: `Prepare keys for ${internName}`, owner: supervisor, dueDate: arrivalDate });
+
+        } catch (e) {
+            // --- FALLBACK LOGIC ---
+            // This block runs if the Podio API calls fail for any reason.
+            console.error(`CRITICAL: Podio API call failed during inventory check for case ${caseId}. Error: ${e.message}`);
+            console.log(`Proceeding by creating fallback tasks for all required items.`);
+
+            // Create tasks for all standard items as a fallback.
+            addTask(caseId, { title: `Prepare computer for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
+            addTask(caseId, { title: `Prepare phone for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
+            if (supervisor) {
+                addTask(caseId, { title: `Prepare keys for ${internName}`, owner: supervisor, dueDate: arrivalDate });
+            }
+        }
         updateCaseField(caseId, 'inventory_check_done', true);
     }
 
