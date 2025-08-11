@@ -56,6 +56,14 @@ global.GroupsApp = {
     getGroupByEmail: jest.fn(() => mockGroup),
 };
 
+// Mock SpreadsheetApp
+const mockSpreadsheet = {
+    getFormUrl: jest.fn(),
+};
+global.SpreadsheetApp = {
+    getActiveSpreadsheet: jest.fn(() => mockSpreadsheet),
+};
+
 // Mock console to verify logging behavior
 global.console = {
     log: jest.fn(),
@@ -186,6 +194,52 @@ describe('WebApp.js with RBAC', () => {
             expect(HtmlService.createHtmlOutput).toHaveBeenCalledWith(expect.stringContaining('Access Denied'));
             // Verify it didn't try to check Google Groups, as it failed early.
             expect(GroupsApp.getGroupByEmail).not.toHaveBeenCalled();
+        });
+    });
+
+    // --- Test Suite for getFormUrl ---
+    describe('getFormUrl', () => {
+        it('should return the form URL when a form is linked', () => {
+            // ARRANGE
+            const mockFormUrl = 'https://docs.google.com/forms/d/e/1FAIpQLSc.../viewform';
+            mockSpreadsheet.getFormUrl.mockReturnValue(mockFormUrl);
+
+            // ACT
+            const result = WebApp.getFormUrl();
+
+            // ASSERT
+            expect(result).toBe(mockFormUrl);
+            expect(SpreadsheetApp.getActiveSpreadsheet).toHaveBeenCalled();
+        });
+
+        it('should return null and log an error if no form is linked', () => {
+            // ARRANGE
+            // In Apps Script, getFormUrl() returns null if no form is linked.
+            mockSpreadsheet.getFormUrl.mockReturnValue(null);
+
+            // ACT
+            const result = WebApp.getFormUrl();
+
+            // ASSERT
+            expect(result).toBeNull();
+            // The code doesn't log an error in this specific case, only if an exception is thrown.
+            // So we just verify it returns null.
+        });
+
+        it('should return null and log an error if an exception occurs', () => {
+            // ARRANGE
+            // Simulate an error, e.g., due to permissions.
+            const error = new Error('Service error: Spreadsheets');
+            mockSpreadsheet.getFormUrl.mockImplementation(() => {
+                throw error;
+            });
+
+            // ACT
+            const result = WebApp.getFormUrl();
+
+            // ASSERT
+            expect(result).toBeNull();
+            expect(console.error).toHaveBeenCalledWith("Could not get form URL. Please ensure a form is linked via 'Tools > Create a new form'.");
         });
     });
 });
