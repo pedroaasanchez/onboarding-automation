@@ -16,6 +16,7 @@ describe('Dashboard Page (index.js)', () => {
     document.body.innerHTML = `
       <span id="user-name"></span>
       <input type="search" id="search-bar">
+      <a id="new-case-link"></a>
       <table>
         <thead>
           <tr>
@@ -29,6 +30,13 @@ describe('Dashboard Page (index.js)', () => {
         <tbody id="dashboard-table-body"></tbody>
       </table>
     `;
+
+    // Mock the global console object to verify logging behavior
+    global.console = {
+      log: jest.fn(),
+      error: jest.fn(),
+      warn: jest.fn(),
+    };
 
     // Mock the global `google.script.run` object.
     global.google = {
@@ -59,6 +67,12 @@ describe('Dashboard Page (index.js)', () => {
           getWebAppUrl: jest.fn(function () {
             if (this._successHandler) {
               this._successHandler('https://mock.url/dev');
+            }
+          }),
+          getFormUrl: jest.fn(function () {
+            // Simulate a successful return of a form URL by default
+            if (this._successHandler) {
+              this._successHandler('https://mock.form.url/new');
             }
           }),
         },
@@ -200,14 +214,14 @@ describe('Dashboard Page (index.js)', () => {
   it('should maintain the relative order of items with equal sort values', async () => {
     // ARRANGE: Override the mock to return cases with duplicate values in a sortable column.
     const mockCasesWithDuplicates = [
-        { id: 'C-003', full_name: 'Charlie', office: 'Berlin' },
-        { id: 'C-001', full_name: 'Alice', office: 'Athens' },
-        { id: 'C-002', full_name: 'Bob', office: 'Berlin' }, // Charlie and Bob are in the same office
+      { id: 'C-003', full_name: 'Charlie', office: 'Berlin' },
+      { id: 'C-001', full_name: 'Alice', office: 'Athens' },
+      { id: 'C-002', full_name: 'Bob', office: 'Berlin' }, // Charlie and Bob are in the same office
     ];
-    global.google.script.run.getOnboardings = jest.fn(function() {
-        if (this._successHandler) {
-          this._successHandler(mockCasesWithDuplicates);
-        }
+    global.google.script.run.getOnboardings = jest.fn(function () {
+      if (this._successHandler) {
+        this._successHandler(mockCasesWithDuplicates);
+      }
     });
 
     initialize();
@@ -216,7 +230,7 @@ describe('Dashboard Page (index.js)', () => {
     // ACT: Sort by the 'office' column, which has duplicates.
     const officeHeader = document.querySelector('[data-sort="office"]');
     officeHeader.dispatchEvent(new Event('click'));
-    
+
     // ASSERT
     const rows = document.querySelectorAll('#dashboard-table-body tr');
     const rowTexts = Array.from(rows).map(row => row.textContent);
@@ -230,6 +244,26 @@ describe('Dashboard Page (index.js)', () => {
     // This confirms the `return 0;` line is working correctly.
     expect(rowTexts[1]).toContain('Charlie');
     expect(rowTexts[2]).toContain('Bob');
+  });
+
+it('should hide the "New Case" button if no form URL is returned', async () => {
+    // ARRANGE: Override the mock to simulate the server returning null for the form URL.
+    global.google.script.run.getFormUrl = jest.fn(function() {
+        if (this._successHandler) {
+          this._successHandler(null); // Simulate no form linked
+        }
+    });
+
+    // ACT
+    initialize();
+    await flushPromises();
+
+    // ASSERT
+    const newCaseLink = document.getElementById('new-case-link');
+    // 1. Verify that the button's display style was set to 'none'.
+    expect(newCaseLink.style.display).toBe('none');
+    // 2. Verify that the appropriate warning was logged to the console.
+    expect(console.warn).toHaveBeenCalledWith("No Google Form is linked to this spreadsheet, hiding the 'New Case' button.");
   });
 });
 
