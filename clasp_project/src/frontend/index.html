@@ -96,10 +96,10 @@
   </div>
   <script type="module">
     // Vite automatically provides this `import.meta.env.DEV` variable.
-    // It's `true` when running `npm run dev`, and `false` after you build.
+    // It's `true` when running `npm run dev`, and `false` after build.
     if (import.meta.env.DEV) {
-      // If we're in development, create a fake `window.google` object
-      // using our mock file.
+      // If in development, create a fake `window.google` object
+      // using the mock file.
       window.google = (await import('/js/google-mock.js')).google;
     }
   </script>
