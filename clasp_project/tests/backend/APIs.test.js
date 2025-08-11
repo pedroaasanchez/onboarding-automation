@@ -132,7 +132,7 @@ describe('API Abstraction Layer', () => {
         DriveApp.getFoldersByName.mockReturnValueOnce(mockIterator([]));
         const fileId = saveFileToDrive_('case-003', mockFileBlob);
         expect(fileId).toBeNull();
-        expect(console.error).toHaveBeenCalledWith('Failed to save file to Drive: Root folder "Onboarding Cases" not found.');
+        expect(console.error).toHaveBeenCalledWith('Failed to save file to Drive: Root folder "oboarding_cases_bachelor_thesis" not found.');
       });
 
       // Edge Case: Folder already exists
@@ -430,7 +430,7 @@ describe('API Abstraction Layer', () => {
     // Green Case: Everything works as expected
     it('should generate a document, replace placeholders, and return a blob', () => {
       const placeholders = { '{{name}}': 'John Doe', '{{date}}': '2025-08-02' };
-      const result = generateDocFromTemplate_('template.docx', 'OutputDoc', placeholders, 'application/pdf');
+      const result = generateDocFromTemplate_('template', 'OutputDoc', placeholders, 'application/pdf');
 
       expect(mockTemplateFile.makeCopy).toHaveBeenCalledWith('tmp_OutputDoc', mockTemplateFolder);
       expect(mockBody.replaceText).toHaveBeenCalledWith('{{name}}', 'John Doe');
@@ -446,10 +446,10 @@ describe('API Abstraction Layer', () => {
       // ARRANGE: Override the mock just for this test.
       DriveApp.getFoldersByName.mockReturnValue(mockIterator([]));
       
-      const result = generateDocFromTemplate_('t.docx', 'o', {}, 'application/pdf');
+      const result = generateDocFromTemplate_('t', 'o', {}, 'application/pdf');
       
       expect(result).toBeNull();
-      expect(console.error).toHaveBeenCalledWith('Failed to generate document from template "t.docx": Templates folder "templates" not found.');
+      expect(console.error).toHaveBeenCalledWith('Failed to generate document from template "t": Templates folder "templates_onboarding_bachelor_thesis" not found.');
     });
 
     // Red Case: Template file not found
@@ -457,10 +457,10 @@ describe('API Abstraction Layer', () => {
       // ARRANGE: Override the mock just for this test.
       mockTemplateFolder.getFilesByName.mockReturnValue(mockIterator([]));
       
-      const result = generateDocFromTemplate_('nonexistent.docx', 'o', {}, 'application/pdf');
+      const result = generateDocFromTemplate_('nonexistent', 'o', {}, 'application/pdf');
       
       expect(result).toBeNull();
-      expect(console.error).toHaveBeenCalledWith('Failed to generate document from template "nonexistent.docx": Template file "nonexistent.docx" not found.');
+      expect(console.error).toHaveBeenCalledWith('Failed to generate document from template "nonexistent": Template file "nonexistent" not found.');
     });
 
     // Red Case: A Google Apps Script service fails
@@ -470,15 +470,15 @@ describe('API Abstraction Layer', () => {
         throw apiError;
       });
 
-      const result = generateDocFromTemplate_('template.docx', 'OutputDoc', {}, 'application/pdf');
+      const result = generateDocFromTemplate_('template', 'OutputDoc', {}, 'application/pdf');
 
       expect(result).toBeNull();
-      expect(console.error).toHaveBeenCalledWith('Failed to generate document from template "template.docx": API daily limit exceeded.');
+      expect(console.error).toHaveBeenCalledWith('Failed to generate document from template "template": API daily limit exceeded.');
     });
 
     // Edge Case: No placeholders provided
     it('should succeed without calling replaceText if placeholders object is empty', () => {
-      const result = generateDocFromTemplate_('template.docx', 'OutputDoc', {}, 'application/pdf');
+      const result = generateDocFromTemplate_('template', 'OutputDoc', {}, 'application/pdf');
 
       expect(mockBody.replaceText).not.toHaveBeenCalled();
       // This will now pass because the mocks were completely reset by beforeEach.
@@ -522,9 +522,9 @@ describe('API Abstraction Layer', () => {
       sendEmailFromTemplate_('jane.doe@example.com', 'welcome-email', placeholders);
 
       // ASSERT
-      expect(DriveApp.getFoldersByName).toHaveBeenCalledWith('templates');
+      expect(DriveApp.getFoldersByName).toHaveBeenCalledWith('templates_onboarding_bachelor_thesis');
       expect(mockRootTemplateFolder.getFoldersByName).toHaveBeenCalledWith('emails');
-      expect(mockEmailTemplateFolder.getFilesByName).toHaveBeenCalledWith('welcome-email.docx');
+      expect(mockEmailTemplateFolder.getFilesByName).toHaveBeenCalledWith('welcome-email');
       expect(DocumentApp.openById).toHaveBeenCalledWith('email-template-id-123');
 
       const expectedSubject = 'Subject: Welcome Jane Doe';
@@ -541,7 +541,7 @@ describe('API Abstraction Layer', () => {
       sendEmailFromTemplate_('test@example.com', 'test-template', {});
 
       // ASSERT
-      expect(console.error).toHaveBeenCalledWith('Failed to send email from template "test-template": Root template folder "templates" not found.');
+      expect(console.error).toHaveBeenCalledWith('Failed to send email from template "test-template": Root template folder "templates_onboarding_bachelor_thesis" not found.');
       expect(GmailApp.sendEmail).not.toHaveBeenCalled();
     });
 
@@ -554,7 +554,7 @@ describe('API Abstraction Layer', () => {
       sendEmailFromTemplate_('test@example.com', 'nonexistent-template', {});
 
       // ASSERT
-      expect(console.error).toHaveBeenCalledWith('Failed to send email from template "nonexistent-template": Email template "nonexistent-template.docx" not found.');
+      expect(console.error).toHaveBeenCalledWith('Failed to send email from template "nonexistent-template": Email template "nonexistent-template" not found.');
       expect(GmailApp.sendEmail).not.toHaveBeenCalled();
     });
 
