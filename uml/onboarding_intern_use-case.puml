@@ -1,0 +1,44 @@
+@startuml
+left to right direction
+
+actor "Admin" as admin
+actor "IT-Admin" as it_admin
+actor "Bürokoordination" as buero
+actor "Lohnbüro" as lohnbuero
+actor "Freiwillige" as employee
+
+rectangle "Onboarding System" {
+  usecase "Onboarding-Fall anlegen" as UC_CreateCase
+  usecase "Checkliste verwalten" as UC_ManageChecklist
+  usecase "IT-Inventar verwalten" as UC_ManageInventory
+  usecase "Dokumentenstatus protokollieren" as UC_LogDocuments
+
+  usecase "Willkommens-E-Mail versenden" as UC_SendWelcomeMail
+  usecase "Benachrichtigungen versenden" as UC_SendNotifications
+
+  usecase "Vorlagen verwalten" <<optional>> as UC_ManageTemplates
+  usecase "Reports anzeigen" <<optional>> as UC_ShowReports
+  usecase "Offboarding-Liste generieren" <<optional>> as UC_GenerateOffboarding
+}
+
+admin -- UC_CreateCase
+admin -- UC_ManageTemplates
+admin -- UC_ShowReports
+
+it_admin -- UC_ManageInventory
+buero -- UC_ManageChecklist
+buero -- UC_LogDocuments
+
+UC_SendNotifications -- it_admin
+UC_SendNotifications -- buero
+UC_SendNotifications -- lohnbuero
+UC_SendWelcomeMail -- employee
+
+UC_CreateCase <.. UC_SendWelcomeMail : <<extend>>
+UC_CreateCase <.. UC_SendNotifications : <<extend>>
+UC_ManageChecklist <.. UC_SendNotifications : <<extend>>
+UC_LogDocuments <.. UC_SendNotifications : <<extend>>
+UC_ManageChecklist <.. UC_GenerateOffboarding : <<extend>>
+
+
+@enduml

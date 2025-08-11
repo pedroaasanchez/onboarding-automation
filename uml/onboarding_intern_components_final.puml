@@ -1,0 +1,65 @@
+@startuml
+title Komponentendiagramm: Onboarding Prototyp Architektur
+
+skinparam componentStyle uml2
+
+package "Onboarding Prototyp (mit Google Workspace)" as Prototype{
+
+    package "Präsentationsschicht (Frontend)" as Frontend{
+        package "WebApp (GAS)" as WebApp {
+            [Hauptansicht] as Homepage
+            [Detailsansicht] as DetailsPage
+            [Inventarsansicht] as InventoryPage
+            [Formular Dokumenten hochladen] as UploadDocForm
+        }
+        package "Google Forms" as GoogleForm {
+            [Formular neuer Vorgang] as NewCaseForm
+        }
+    }
+
+    package "Backend (GAS)" as Backend{
+        package "Geschäftslogikschicht"{
+            [Controller] as Controller
+        }
+        package "Datenzugriffschicht"{
+            [Databasemanagement] as DBManagement
+            [API Management] as APIManagement
+        }
+    }
+
+    package "Datenspeicher" {
+        [Google Sheet\n(OnboardingCases, Tasks)] as Googlesheet
+    }
+}
+
+package "Externe APIs" as APIs{
+
+    package "Google Workspace APIs" as GWAPIs {
+        [Google Drive API] as DriveAPI
+        [Google Calendar API] as CalendarAPI
+        [Google Mail API] as MailAPI
+        [Google Groups API] as GroupsAPI
+    }
+
+    package "Systeme von Drittanbietern" as ExternalAPIs {
+        [Podio API] as PodioAPI
+        [Okta SSO API] as OktaAPI
+    }
+}
+
+WebApp --> Controller : ruft auf (google.script.run)
+GoogleForm ..> Controller : löst aus (onFormSubmit)
+Controller --> DBManagement : ruft auf
+Controller --> APIManagement : ruft auf
+DBManagement --> Googlesheet : liest/schreibt
+
+APIManagement ..> GWAPIs : ruft auf
+
+APIManagement ..> ExternalAPIs : ruft auf (fakultativ)
+
+Datenspeicher -[hidden]right-> Backend
+WebApp -[hidden]up-> GoogleForm
+Prototype -[hidden]up-> APIs
+
+
+@enduml
