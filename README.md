@@ -1,10 +1,30 @@
-# BA_Sanchez
-Rep for Bachelor Thesis
+# Onboarding-Automatisierungssystem - Bachelorarbeit
+
+Dieses Repository enthält den Quellcode für den Prototyp zur Automatisierung des Onboarding-Prozesses, der im Rahmen der Bachelorarbeit von **Pedro André Sanchez Valdivieso de Souza** entwickelt wurde.
 
 
-## Click-and-Run-Version für die Bewertung
+## 📂 Projektstruktur
 
-Um diesen Prototyp zu testen, erstellen Sie bitte eine private Kopie des gesamten Projektordners und der Datenbank in Ihr Google-Drive. Dies dauert nur wenige Minuten.
+Dieses Projekt wurde lokal mit `clasp` und modernen Webentwicklungswerkzeugen entwickelt. Der Code ist in die folgenden Verzeichnisse gegliedert:
+
+* **`/clasp_project`**: Das Stammverzeichnis für das lokale Entwicklungsprojekt. Es enthält den gesamten Quellcode, die Tests und die Konfigurationsdateien.
+    * **`/src`**: Enthält den gesamten Quellcode der Anwendung.
+        * **`/src/backend`**: Der Google Apps Script Code (Controller, Database, APIs), der mit **Rollup** gebündelt wird.
+        * **`/src/frontend`**: Die HTML-, CSS- und clientseitigen JavaScript-Dateien, die mit **Vite** gebündelt werden.
+    * **`/tests`**: Enthält alle Unit-Tests für das Projekt und spiegelt die Struktur von `/src` wider. Die Tests werden mit **Jest** geschrieben und ausgeführt.
+    * **`/docs`**: Enthält die automatisch generierte Dokumentation für das Projekt.
+        * **`/docs/code`**: Die vollständige Quellcode-Dokumentation, generiert durch JSDoc. Sie können sie einsehen, indem Sie die `index.html`-Datei in diesem Ordner in Ihrem Browser öffnen.
+        * **`/docs/coverage`**: Der Jest-Testabdeckungsbericht. Sie können ihn durch Öffnen der `index.html`-Datei in diesem Ordner einsehen.
+* **`/uml`** & **`/out/uml`**: Der Quellcode (`.puml`) und die gerenderten Ausgaben (`.png`/`.svg`) der für die Bachelorarbeit erstellten UML-Diagramme.
+
+**Hinweis:** Das Verzeichnis `/dist` (Distribution) ist nicht in diesem Repository enthalten, da es sich um ein Build-Artefakt handelt, das während des Deployment-Prozesses automatisch aus dem `/src`-Verzeichnis generiert wird.
+
+---
+
+## 🚀 Click-and-Run-Version (für die Bewertung)
+
+Um diesen Prototyp ohne manuelle Einrichtung zu testen, folgen Sie bitte dieser Anleitung. Dadurch wird eine private, voll funktionsfähige Kopie des gesamten Projekts (Google Sheet, Google Form und der gesamte zugehörige Code) in Ihrem eigenen Google Drive erstellt.
+
 
 ### Schritt 1: Projektordner kopieren
 
@@ -58,7 +78,7 @@ Damit das System Sie als Administrator erkennt, müssen Sie Ihre E-Mail-Adresse 
     * `Office`
     * `Supervisor`
 
-### Schritt 4 (Letzter Schritt): Web-Anwendung bereitstellen
+### Schritt 6 (Letzter Schritt): Web-Anwendung bereitstellen
 
 Dieser letzte Schritt generiert Ihren persönlichen, funktionierenden Link für die Web-Anwendung.
 
