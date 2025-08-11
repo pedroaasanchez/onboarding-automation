@@ -207,7 +207,6 @@ describe('Controller', () => {
       expect(result.assigned_items).toEqual([]);
 
       // 4. Verify that other parts of the function (like processing documents) still completed.
-      // This will now pass because we are using a clean mock object.
       expect(result.document_checklist['Bank Details'].fileUrl).toBeDefined();
     });
   });
@@ -358,7 +357,6 @@ describe('Controller', () => {
       expect(Database.appendRow_).toHaveBeenCalledWith('Tasks', expect.objectContaining({ owner: 'Berlin Admin' }));
     });
 
-    // FIX: This test now expects the correct error message from the updated source code.
     it('should throw an error if the underlying submission fails', () => {
       // ARRANGE
       // Simulate a failure in the deeper dependency, which causes submitDocumentForReview to return null.
@@ -1058,8 +1056,6 @@ describe('Controller', () => {
     // Edge Case: Owner group not found
     it('should create a task but warn if the owner group is not found', () => {
       // ARRANGE:
-      // To trigger the warning, we must simulate a case where getSupervisorGroup returns null.
-      // According to our mock, this happens when the case has no office.
       const mockCaseWithoutOffice = { ...mockCase, office: null };
       Database.getRowById_.mockReturnValue(mockCaseWithoutOffice);
 
@@ -1092,8 +1088,6 @@ describe('Controller', () => {
     };
 
     beforeEach(() => {
-      // We will not use spies. Instead, we mock the deep dependencies that the
-      // real `addCase` and `addTask` functions will call.
       Database.getRowById_.mockReturnValue({ office: 'Athens' }); // Needed by addTask
 
       // Mock Date.now() to get a predictable case/task ID
@@ -1142,7 +1136,6 @@ describe('Controller', () => {
       );
 
       // 3. Verify that the `addTask` logic was triggered correctly.
-      // We check the side effects of the real addTask function.
       expect(Database.appendRow_).toHaveBeenCalledWith('Tasks', expect.objectContaining({
         title: 'Set up accounts',
         owner: 'IT Admin'
@@ -1185,11 +1178,11 @@ describe('Controller', () => {
         { fieldName: 'status', newValue: 'On Hold' },
         { fieldName: 'notes', newValue: 'Case paused pending review.' }
       ];
-      // The real `updateCaseField` will call `updateCell_`. We mock it to return true for success.
+      // The real `updateCaseField` will call `updateCell_`. mock it to return true for success.
       Database.updateCell_.mockReturnValue(true);
 
       // ACT & ASSERT
-      // We expect the function to complete without throwing any errors.
+      // expect the function to complete without throwing any errors.
       expect(() => {
         Controller.updateMultipleCaseFields(caseId, updates);
       }).not.toThrow();
@@ -1276,7 +1269,7 @@ describe('Controller', () => {
     };
 
     beforeEach(() => {
-      // We mock the deep dependencies that the
+      // mock the deep dependencies that the
       // real `addCase` and `addTask` functions will call.
       Database.getRowById_.mockReturnValue({ office: 'Athens' }); // Needed by addTask
 
@@ -1456,7 +1449,7 @@ describe('Controller', () => {
     // Green Case: Successful update
     it('should call updateTaskStatus and return true on success', () => {
       // ARRANGE
-      // The underlying `updateTaskStatus` calls `updateCell_`. We mock its successful return value.
+      // The underlying `updateTaskStatus` calls `updateCell_`. mock its successful return value.
       Database.updateCell_.mockReturnValue(true);
       const taskId = 'T-Complete-Me';
 
@@ -1556,7 +1549,6 @@ describe('Controller', () => {
     it('should create a "Receive IT items" task when an IT prep task is marked as Done', () => {
       // ARRANGE
       const itPrepTask = { id: 'T-IT-1', owner: 'IT Admin', status: 'Done' };
-      // FIX: The case's checklist must contain the ID of the completed IT task.
       const caseReadyForFollowUp = {
         ...mockCase,
         inventory_check_done: true,
@@ -1583,7 +1575,6 @@ describe('Controller', () => {
       const caseWithoutSupervisor = { ...mockCase, supervisor: null, inventory_check_done: false, setup_tasks_created: false };
       Database.getRowById_.mockReturnValue(caseWithoutSupervisor);
       APIs.getAvailableLogisticsFromPodio_.mockReturnValue(null); // Keys are missing
-      // FIX: We must also simulate the IT devices being missing for this test.
       APIs.getAvailableDeviceFromPodio_.mockReturnValue(null);
 
       // ACT
@@ -1750,7 +1741,6 @@ describe('Controller', () => {
     beforeEach(() => {
       // Set a fixed date for "today" to make the 14-day check predictable.
       jest.useFakeTimers().setSystemTime(new Date('2025-09-01T10:00:00.000Z'));
-      // FIX: Add the missing mock for getRowById_, which is called by addTask.
       Database.getRowById_.mockReturnValue(mockCase);
     });
 

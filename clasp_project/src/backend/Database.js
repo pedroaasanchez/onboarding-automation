@@ -5,7 +5,8 @@
  */
 
 /**
- * [PRIVATE] A generic function to read all data from any given sheet and convert it to JSON.
+ * A generic function to read all data from any given sheet and convert it to JSON.
+ * @private
  * @param {string} sheetName The name of the sheet to read data from.
  * @returns {Array<Object>} An array of objects representing the rows.
  * @throws {Error} If the sheet is not found or is invalid.
@@ -28,7 +29,8 @@ export function getAllRows_(sheetName) {
 }
 
 /**
- * [PRIVATE] Finds a single row in any sheet by its ID.
+ * Finds a single row in any sheet by its ID.
+ * @private
  * @param {string} sheetName The name of the sheet to search.
  * @param {string} recordId The ID of the row to find.
  * @returns {Object|null} The found row as an object, or null.
@@ -39,7 +41,8 @@ export function getRowById_(sheetName, recordId) {
 }
 
 /**
- * [PRIVATE] A generic helper to find a specific cell by record ID and header name, and update its value.
+ * A generic helper to find a specific cell by record ID and header name, and update its value.
+ * @private
  * @param {string} sheetName The name of the sheet to modify.
  * @param {string} recordId The unique ID of the row to find.
  * @param {string} fieldToUpdate The header name of the column to update.
@@ -65,8 +68,9 @@ export function updateCell_(sheetName, recordId, fieldToUpdate, newValue) {
 }
 
 /**
- * [PRIVATE] A generic helper to append a data object as a new row to any sheet.
+ * A generic helper to append a data object as a new row to any sheet.
  * It matches the object's keys to the sheet's headers to ensure correct column order.
+ * @private
  * @param {string} sheetName The name of the sheet to append to.
  * @param {Object} dataObject The object containing the data for the new row.
  */
@@ -80,7 +84,8 @@ export function appendRow_(sheetName, dataObject) {
 }
 
 /**
- * [PRIVATE] Deletes a row from a sheet based on its unique record ID.
+ * Deletes a row from a sheet based on its unique record ID.
+ * @private
  * @param {string} sheetName The name of the sheet to delete from.
  * @param {string} recordId The id of the record to be deleted
  * @returns true if successful, false otherwise

@@ -80,8 +80,6 @@ const { Config } = require("../../src/backend/Config");
 // =================================================================
 
 describe('WebApp.js with RBAC', () => {
-    // We declare the module variable here but require it inside beforeEach
-    // to ensure it loads AFTER our global mocks are in place.
     let WebApp;
 
     beforeEach(() => {
@@ -106,7 +104,6 @@ describe('WebApp.js with RBAC', () => {
     // --- Test Suite for Production Mode ---
     describe('When in Production Mode', () => {
         beforeEach(() => {
-            // Ensure we are testing the production branch
             Config.IS_DEVELOPMENT_MODE = false;
             Config.AUTHORIZED_USERS = "onboarding-admins@beispiel-ngo.org";
         });
@@ -223,7 +220,6 @@ describe('WebApp.js with RBAC', () => {
             // ASSERT
             expect(result).toBeNull();
             // The code doesn't log an error in this specific case, only if an exception is thrown.
-            // So we just verify it returns null.
         });
 
         it('should return null and log an error if an exception occurs', () => {

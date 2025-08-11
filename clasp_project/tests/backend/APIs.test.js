@@ -5,7 +5,6 @@
 
 // Import the functions to be tested from source file
 import {
-  ROOT_FOLDER_NAME,
   sendEmail_,
   saveFileToDrive_,
   createCalendarEvent_,
@@ -68,7 +67,7 @@ global.GroupsApp = {
   getGroupByEmail: jest.fn(),
 };
 
-// FIX: Mock UrlFetchApp, which is a dependency for all Podio calls.
+// Mock UrlFetchApp, which is a dependency for all Podio calls.
 const mockFetchResponse = {
   getResponseCode: jest.fn(),
   getContentText: jest.fn(),
@@ -402,7 +401,7 @@ describe('API Abstraction Layer', () => {
   // Test Suite for generateDocFromTemplate_
   // =================================================================
   describe('generateDocFromTemplate_', () => {
-    // Define variables for our mocks in the suite's scope.
+    // Define variables for the mocks in the suite's scope.
     let mockBody, mockDoc, mockOutputBlob, mockTempFile, mockTemplateFile, mockTemplateFolder;
 
     // Before each test, completely re-initialize all mocks from scratch.
@@ -422,7 +421,7 @@ describe('API Abstraction Layer', () => {
       mockTemplateFile = { makeCopy: jest.fn().mockReturnValue(mockTempFile) };
       mockTemplateFolder = { getFilesByName: jest.fn().mockReturnValue(mockIterator([mockTemplateFile])) };
 
-      // Set up the global mocks that point to our fresh objects for each test.
+      // Set up the global mocks that point to the fresh objects for each test.
       DriveApp.getFoldersByName.mockReturnValue(mockIterator([mockTemplateFolder]));
       DocumentApp.openById.mockReturnValue(mockDoc);
     });
@@ -508,7 +507,7 @@ describe('API Abstraction Layer', () => {
         createFolder: jest.fn().mockReturnValue(mockEmailTemplateFolder), // For the _getOrCreateFolder helper
       };
 
-      // Set up the global mocks to point to our fresh objects for each test.
+      // Set up the global mocks to point to the fresh objects for each test.
       DriveApp.getFoldersByName.mockReturnValue(mockIterator([mockRootTemplateFolder]));
       DocumentApp.openById.mockReturnValue(mockDoc);
     });

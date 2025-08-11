@@ -32,7 +32,7 @@ global.PropertiesService = {
 // Mock ScriptApp
 global.ScriptApp = {
     getService: jest.fn(() => ({
-        getUrl: jest.fn().mockReturnValue('https://script.google.com/macros/s/your-id/exec'),
+        getUrl: jest.fn().mockReturnValue('https://script.google.com/macros/s/my-id/exec'),
     })),
 };
 
@@ -89,7 +89,7 @@ describe('PodioAuthService', () => {
             });
 
             // 2. It should log the correct URL
-            const expectedUrl = 'https://podio.com/oauth/authorize?client_id=CLIENT_ID&redirect_uri=https://script.google.com/macros/s/your-id/exec&response_type=code';
+            const expectedUrl = 'https://podio.com/oauth/authorize?client_id=CLIENT_ID&redirect_uri=https://script.google.com/macros/s/my-id/exec&response_type=code';
             expect(console.log).toHaveBeenCalledWith('Please visit the following URL to authorize the script:');
             expect(console.log).toHaveBeenCalledWith(expectedUrl);
         });

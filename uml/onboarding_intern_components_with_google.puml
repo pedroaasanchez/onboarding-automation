@@ -1,7 +1,6 @@
 @startuml
 title Detailliertes Komponentendiagramm der Onboarding-Lösung
 
-' Modernes Aussehen für die Komponenten
 skinparam componentStyle uml2
 
 package "Onboarding Prototyp (mit Google Workspace)" {
@@ -29,20 +28,15 @@ package "Externe System-APIs (fakultativ)" {
     [Okta SSO API] as OktaAPI
 }
 
-' --- Beziehungen definieren ---
-
-' Interne Beziehungen im Prototyp
 Sites -- BackendLogic : nutzt
 Forms -- BackendLogic : übermittelt Daten an
 
 BackendLogic -- DataLayer : liest/schreibt Daten
 
-' Anbindung an Google Workspace APIs
 BackendLogic ..> DriveAPI : ruft auf
 BackendLogic ..> CalendarAPI : ruft auf
 BackendLogic ..> MailAPI : ruft auf
 
-' Fakultative Anbindung an externe Systeme
 BackendLogic .[dashed].> NextcloudAPI : ruft auf (fakultativ)
 BackendLogic .[dashed].> PodioAPI : ruft auf (fakultativ)
 BackendLogic .[dashed].> OktaAPI : ruft auf (fakultativ)

@@ -1,7 +1,6 @@
 @startuml
 title Komponentendiagramm: Onboarding Prototyp Architektur
 
-' Modernes Aussehen für die Komponenten
 skinparam componentStyle uml2
 
 package "Onboarding Prototyp (mit Google Workspace)" as Prototype{
@@ -48,19 +47,14 @@ package "Externe APIs" as APIs{
     }
 }
 
-' --- Beziehungen definieren ---
-
-' Interne Beziehungen im Prototyp
 WebApp --> Controller : ruft auf (google.script.run)
 GoogleForm ..> Controller : löst aus (onFormSubmit)
 Controller --> DBManagement : ruft auf
 Controller --> APIManagement : ruft auf
 DBManagement --> Googlesheet : liest/schreibt
 
-' Anbindung an Google Workspace APIs
 APIManagement ..> GWAPIs : ruft auf
 
-' Fakultative Anbindung an externe Systeme
 APIManagement ..> ExternalAPIs : ruft auf (fakultativ)
 
 Datenspeicher -[hidden]right-> Backend

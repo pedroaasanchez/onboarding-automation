@@ -1,4 +1,4 @@
-// We import the single public function from our module.
+// import the single public function from the module.
 import { initialize } from '../../src/frontend/js/details.js';
 
 // A helper function to wait for async DOM updates to complete
@@ -227,7 +227,7 @@ describe('Case Details Page (details.js)', () => {
     describe('handleStatusSelectChange', () => {
         let statusSelect;
 
-        // For this group of tests, we set up the page in a loaded state first.
+        // For this group of tests, set up the page in a loaded state first.
         beforeEach(async () => {
             // Mock the global confirm and alert functions to control their behavior during tests.
             jest.spyOn(window, 'confirm').mockReturnValue(true); // Default to user confirming "yes"
@@ -348,7 +348,7 @@ describe('Case Details Page (details.js)', () => {
         // Edge Case: User selects the same status
         it('should do nothing if the selected status is the same as the current status', () => {
             // ARRANGE
-            // The initial status is 'Initiated'. We simulate the user re-selecting it.
+            // The initial status is 'Initiated'. simulate the user re-selecting it.
 
             // ACT
             statusSelect.value = 'Initiated';
@@ -517,7 +517,7 @@ describe('Case Details Page (details.js)', () => {
     });
 
     describe('User Actions', () => {
-        // For this group of tests, we set up the page in a loaded state first.
+        // For this group of tests, set up the page in a loaded state first.
         beforeEach(async () => {
             // Mock window.alert so it doesn't pop up during tests.
             jest.spyOn(window, 'alert').mockImplementation(() => { });

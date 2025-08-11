@@ -64,8 +64,7 @@ function renderPage(caseDetails) {
 
   const statusList = document.getElementById('status-list');
   statusList.innerHTML = '';
-  // The original code used JSON.parse, but Apps Script often returns objects directly.
-  // We'll check if it's a string first for safety.
+  // Check if it's a string first for safety.
   const checklist = typeof caseDetails.document_checklist === 'string'
     ? JSON.parse(caseDetails.document_checklist || '{}')
     : (caseDetails.document_checklist || {});
