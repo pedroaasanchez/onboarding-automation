@@ -24,13 +24,14 @@ note left: z.B. in Google Forms
 
 |Automatisierungssystem|
 :Dokumente empfangen und speichern;
-if (Automatischer Check:\nDokumente unvollständig?) then (ja)
-    :Benachrichtigung an Berlin Admin senden;
-    |Berlin Admin|
-    :Dokumente überprüfen;
-    :Fehlende Dokumente von Intern anfragen;
-    |Intern|
-    :Dokumente nachreichen;
+:Benachrichtigung an Berlin Admin senden;
+|Berlin Admin|
+:Dokumente überprüfen;
+|Automatisierungssystem|
+if ("Dokument genehmigt?") then (nein)
+:Intern über abgelehnte Dokumente informieren;
+|Intern|
+:Dokumente nachreichen;
 endif
 
 |Automatisierungssystem|
@@ -43,35 +44,35 @@ endif
 :Unterschriebene Vereinbarung empfangen und speichern;
 
 fork
-    :Persönliche Daten extrahieren und\nAufgabe für Lohnbüro erstellen;
+:Persönliche Daten extrahieren und\nAufgabe für Lohnbüro erstellen;
 
-    |Lohnbüro|
-    :Benachrichtigung erhalten;
-    :Registrierung bei Behörden durchführen;
-    stop
+|Lohnbüro|
+:Benachrichtigung erhalten;
+:Registrierung bei Behörden durchführen;
+stop
+
+fork again
+|Automatisierungssystem|
+:Koordinator:in über bevorstehende Ankunft informieren;
+note right: Mind. 2 Wochen vorher
+
+fork
+    :Inventar-Check durchführen (IT);
+    if (IT-Ausstattung unvollständig?) then (ja)
+        :Aufgabe für IT-Admin erstellen;
+        |IT Admin|
+        :Fehlende Hard-/Software vorbereiten\noder an Standort schicken;
+        :Status im System auf "erledigt" setzen;
+    endif
 
 fork again
     |Automatisierungssystem|
-    :Koordinator:in über bevorstehende Ankunft informieren;
-    note right: Mind. 2 Wochen vorher
-
-    fork
-        :Inventar-Check durchführen (IT);
-        if (IT-Ausstattung unvollständig?) then (ja)
-            :Aufgabe für IT-Admin erstellen;
-            |IT Admin|
-            :Fehlende Hard-/Software vorbereiten\noder an Standort schicken;
-            :Status im System auf "erledigt" setzen;
-        endif
-
-    fork again
-        |Automatisierungssystem|
-        :Inventar-Check durchführen (Logistik);
-        if (Schlüssel nicht vorhanden?) then (ja)
-            :Aufgabe für Koordinator:in erstellen;
-            |Koordinator:in im griechischen Büro|
-            :Schlüssel organisieren;
-            :Status im System auf "erledigt" setzen;
+    :Inventar-Check durchführen (Logistik);
+    if (Schlüssel nicht vorhanden?) then (ja)
+        :Aufgabe für Koordinator:in erstellen;
+        |Koordinator:in im griechischen Büro|
+        :Schlüssel organisieren;
+        :Status im System auf "erledigt" setzen;
         endif
 
     fork again
