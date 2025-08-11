@@ -10,6 +10,8 @@ Icon?
 # Google Apps Script clasp configuration
 # This file contains sensitive authentication tokens and should NOT be committed.
 /clasp_project/.clasp.json
+
+#Google Workspace Folders
 Google Workspace Project/
 
 # Build results
