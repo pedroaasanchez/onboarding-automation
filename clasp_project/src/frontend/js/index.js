@@ -20,6 +20,18 @@ export function initialize() {
   document.querySelectorAll('.sortable-header').forEach(header => {
     header.addEventListener('click', handleSort);
   });
+
+    google.script.run.withSuccessHandler(function(formUrl) {
+    const newCaseLink = document.getElementById('new-case-link');
+    if (formUrl) {
+      // If a URL was found, set the button's href attribute.
+      newCaseLink.href = formUrl;
+    } else {
+      // If no form is linked, hide the button to prevent errors.
+      newCaseLink.style.display = 'none';
+      console.warn("No Google Form is linked to this spreadsheet, hiding the 'New Case' button.");
+    }
+  }).getFormUrl();
 }
 
 // 2. This line makes sure your app still works in the browser

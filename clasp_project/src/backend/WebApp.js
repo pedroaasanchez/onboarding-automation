@@ -17,7 +17,7 @@ export function doGet(e) {
   const page = e.parameter.page;
 
   // --- ROUTE 1: Document Upload Page (for all logged-in users) ---
-  if (page === 'upload' && e.parameter.caseId) {
+  if (page === 'upload') {
     if (Session.getActiveUser().getEmail()) {
       const template = HtmlService.createTemplateFromFile('document-upload');
       template.caseId = e.parameter.caseId;
@@ -36,8 +36,8 @@ export function doGet(e) {
     }
     return HtmlService.createHtmlOutputFromFile('index')
       .setTitle('Onboarding Overview');
-  } 
-  
+  }
+
   // --- FALLBACK: Access Denied ---
   return showAccessDeniedPage_();
 }
@@ -58,7 +58,7 @@ function isUserAuthorized_() {
   } else {
     try {
       // In production, Config.AUTHORIZED_USERS is the admin group email string.
-      const group = GroupsApp.getGroupByEmail(Config.AUTHORIZED_USERS); 
+      const group = GroupsApp.getGroupByEmail(Config.AUTHORIZED_USERS);
       return group.hasUser(userEmail);
     } catch (e) {
       console.error(`Authorization check failed for group "${Config.AUTHORIZED_USERS}". Error: ${e.message}`);
@@ -89,6 +89,20 @@ function showAccessDeniedPage_() {
     </html>
   `;
   return HtmlService.createHtmlOutput(html).setTitle('Access Denied');
+}
+
+/**
+ * Gets the URL of the Google Form linked to the active spreadsheet.
+ * @returns {string|null} The form's URL, or null if no form is linked.
+ */
+export function getFormUrl() {
+  try {
+    // This command specifically gets the URL of the form attached to this sheet.
+    return SpreadsheetApp.getActiveSpreadsheet().getFormUrl();
+  } catch (e) {
+    console.error("Could not get form URL. Please ensure a form is linked via 'Tools > Create a new form'.");
+    return null;
+  }
 }
 
 /**

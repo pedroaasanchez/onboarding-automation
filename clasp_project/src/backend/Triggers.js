@@ -55,3 +55,7 @@ function markTaskAsDone(taskId){
 function updateOnboardingStatus(caseId, newStatus){
   return exports.updateOnboardingStatus(caseId, newStatus);
 }
+
+function getFormUrl(){
+  return exports.getFormUrl();
+}
