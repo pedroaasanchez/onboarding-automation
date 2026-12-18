@@ -3,8 +3,8 @@
  * including the Role-Based Access Control (RBAC) security check.
  */
 
-// Import the central configuration object.
-import { Config } from './Config';
+// The admin check lives in Auth.js so server functions can share it.
+import { isUserAuthorized_, requireAdmin_ } from './Auth';
 
 
 /**
@@ -43,32 +43,6 @@ export function doGet(e) {
 }
 
 /**
- * Checks if the active user is authorized based on the central config.
- * @private
- * @returns {boolean} True if the user is an admin, false otherwise.
- */
-function isUserAuthorized_() {
-  const userEmail = Session.getActiveUser().getEmail();
-  if (!userEmail) {
-    return false;
-  }
-
-  if (Config.IS_DEVELOPMENT_MODE) {
-    console.log(`DEV MODE: Checking authorization for ${userEmail}`);
-    return Config.AUTHORIZED_USERS.includes(userEmail);
-  } else {
-    try {
-      // In production, Config.AUTHORIZED_USERS is the admin group email string.
-      const group = GroupsApp.getGroupByEmail(Config.AUTHORIZED_USERS);
-      return group.hasUser(userEmail);
-    } catch (e) {
-      console.error(`Authorization check failed for group "${Config.AUTHORIZED_USERS}". Error: ${e.message}`);
-      return false;
-    }
-  }
-}
-
-/**
  * Creates and returns a simple "Access Denied" HTML page.
  * @private
  * @returns {GoogleAppsScript.HTML.HtmlOutput}
@@ -94,10 +68,11 @@ function showAccessDeniedPage_() {
 }
 
 /**
- * Gets the URL of the Google Form linked to the active spreadsheet.
+ * Gets the URL of the Google Form linked to the active spreadsheet. Admins only.
  * @returns {string|null} The form's URL, or null if no form is linked.
  */
 export function getFormUrl() {
+  requireAdmin_();
   try {
     // This command specifically gets the URL of the form attached to this sheet.
     return SpreadsheetApp.getActiveSpreadsheet().getFormUrl();

@@ -29,6 +29,15 @@ import {
     updateCell_,
     appendRow_,
 } from './Database';
+
+import {
+    requireAdmin_,
+    requireSignedInUser_,
+    requireTriggerOrAdmin_,
+    isUserAuthorized_,
+    isCaseOwner_,
+    ACCESS_DENIED_MESSAGE,
+} from './Auth';
 // endregion
 
 // region Constants
@@ -128,6 +137,7 @@ const _getNBusinessDaysFrom = (n, startDate = new Date()) => {
  * @returns {Object[]} A cleaned array of onboarding case objects.
  */
 export function getOnboardings() {
+    requireAdmin_();
     try {
         const allCases = getAllRows_(SHEET_NAMES.CASES);
         // Sanitize dates for all cases
@@ -149,6 +159,7 @@ export function getOnboardings() {
  * @returns {Object|null} A fully populated object for the onboarding case.
  */
 export function getOnboardingDetails(caseId) {
+    requireAdmin_();
     try {
         const caseDetails = getRowById_(SHEET_NAMES.CASES, caseId);
         if (!caseDetails) return null;
@@ -203,7 +214,7 @@ export function getOnboardingDetails(caseId) {
  * @param {string} newStatus The new status.
  * @returns {boolean} True on success.
  */
-export function updateTaskStatus(taskId, newStatus) {
+export function updateTaskStatus_(taskId, newStatus) {
     const success = updateCell_(SHEET_NAMES.TASKS, taskId, 'status', newStatus);
 
     if (success && newStatus === TASK_STATUS.DONE) {
@@ -220,7 +231,7 @@ export function updateTaskStatus(taskId, newStatus) {
  * @param {Object} caseData The raw data for the new case.
  * @returns {Object} The full case object that was created.
  */
-export function addCase(caseData) {
+export function addCase_(caseData) {
     const mandatoryFields = {
         firstName: caseData.firstName,
         lastName: caseData.lastName,
@@ -269,7 +280,7 @@ export function addCase(caseData) {
  * @param {Object} fileObject A simple object with file data from the client {bytes, mimeType, name}.
  * @returns {string|null} The ID of the newly created file, or null on failure.
  */
-export function submitDocumentForReview(caseId, documentName, fileObject) {
+export function submitDocumentForReview_(caseId, documentName, fileObject) {
     const targetCase = getRowById_(SHEET_NAMES.CASES, caseId);
     if (!targetCase) throw new Error(`Case with ID "${caseId}" not found.`);
 
@@ -298,7 +309,7 @@ export function submitDocumentForReview(caseId, documentName, fileObject) {
  * @param {string} caseId The ID of the case this task belongs to.
  * @param {Object} taskData The data for the new task.
  */
-export function addTask(caseId, taskData) {
+export function addTask_(caseId, taskData) {
     const mandatoryFields = { title: taskData.title, owner: taskData.owner, dueDate: taskData.dueDate };
     for (const [field, value] of Object.entries(mandatoryFields)) {
         if (!value) throw new Error(`Mandatory field for addTask: "${field}" is missing.`);
@@ -314,7 +325,7 @@ export function addTask(caseId, taskData) {
     };
     appendRow_(SHEET_NAMES.TASKS, newTask);
 
-    updateCaseField(caseId, 'checklist', newTask.id);
+    updateCaseField_(caseId, 'checklist', newTask.id);
 
     const targetCase = getRowById_(SHEET_NAMES.CASES, caseId);
     let recipientGroup = null;
@@ -355,8 +366,8 @@ export function addTask(caseId, taskData) {
  * @param {Object} caseData The data object from the form.
  * @returns {Object} The created case object.
  */
-export function processNewOnboardingCase(caseData) {
-    const newCase = addCase(caseData);
+export function processNewOnboardingCase_(caseData) {
+    const newCase = addCase_(caseData);
 
     // Prepare the data for the email template.
     const placeholders = {
@@ -379,7 +390,7 @@ export function processNewOnboardingCase(caseData) {
         dueDate: _getNBusinessDaysFrom(10)
     };
 
-    addTask(newCase.id, taskData);
+    addTask_(newCase.id, taskData);
 
 
 
@@ -393,7 +404,7 @@ export function processNewOnboardingCase(caseData) {
  * @param {any} newValue The new value to add or update.
  * @returns {boolean} True if the update was successful.
  */
-export function updateCaseField(caseId, fieldName, newValue) {
+export function updateCaseField_(caseId, fieldName, newValue) {
     const arrayFields = ['checklist', 'assigned_devices'];
     if (arrayFields.includes(fieldName)) {
         const targetCase = getRowById_(SHEET_NAMES.CASES, caseId);
@@ -411,9 +422,10 @@ export function updateCaseField(caseId, fieldName, newValue) {
  * @param {Object[]} updates An array of update objects, e.g., [{fieldName: 'status', newValue: 'Active'}]
  */
 export function updateMultipleCaseFields(caseId, updates) {
+    requireAdmin_();
     try {
         updates.forEach(update => {
-            if (!updateCaseField(caseId, update.fieldName, update.newValue)) {
+            if (!updateCaseField_(caseId, update.fieldName, update.newValue)) {
                 throw new Error(`Field ${update.fieldName} could not be updated!`);
             }
         });
@@ -429,6 +441,7 @@ export function updateMultipleCaseFields(caseId, updates) {
  * @returns {Object} An object indicating which tasks were created.
  */
 export function checkAndAssignInventory(caseId) {
+    requireAdmin_();
     const caseDetails = getRowById_(SHEET_NAMES.CASES, caseId);
     if (!caseDetails) throw new Error(`Case with ID "${caseId}" not found.`);
 
@@ -449,7 +462,7 @@ export function checkAndAssignInventory(caseId) {
         const missingItems = [];
         if (!availableLaptop) missingItems.push('Laptop');
         if (!availablePhone) missingItems.push('Phone');
-        addTask(caseId, {
+        addTask_(caseId, {
             title: `Missing IT equipment for ${internName}: ${missingItems.join(', ')}`,
             owner: 'IT Admin',
             dueDate: intern_starting_date,
@@ -462,7 +475,7 @@ export function checkAndAssignInventory(caseId) {
     if (availableKeys) {
         assignLogisticsInPodio_(availableKeys.id, internEmail);
     } else {
-        addTask(caseId, {
+        addTask_(caseId, {
             title: `Missing Keys for ${internName}`,
             owner: "Erika Musterfrau", // This should likely be a role/group
             dueDate: intern_starting_date,
@@ -478,6 +491,7 @@ export function checkAndAssignInventory(caseId) {
  * @returns {Object|null} The found case object, or null.
  */
 export function findCaseByTerm(searchTerm) {
+    requireSignedInUser_();
     if (!searchTerm) return null;
     const allCases = getAllRows_(SHEET_NAMES.CASES);
     const lowerCaseTerm = searchTerm.toLowerCase();
@@ -487,10 +501,13 @@ export function findCaseByTerm(searchTerm) {
         (c.full_name && c.full_name.toLowerCase() === lowerCaseTerm)
     );
 
-    if (foundCase) {
-        foundCase.intern_starting_date = _sanitizeDate(foundCase.intern_starting_date);
+    // Interns may only look up their own case. Answer as if nothing was found,
+    // so that the lookup cannot be used to probe for other cases.
+    if (!foundCase || (!isUserAuthorized_() && !isCaseOwner_(foundCase))) {
+        return null;
     }
-    return foundCase || null;
+    foundCase.intern_starting_date = _sanitizeDate(foundCase.intern_starting_date);
+    return foundCase;
 }
 
 /**
@@ -501,11 +518,16 @@ export function findCaseByTerm(searchTerm) {
  * @returns {Boolean} True, if successful
  */
 export function handleDocumentUpload(caseId, documentName, fileObject) {
+    requireSignedInUser_();
+    if (!isUserAuthorized_() && !isCaseOwner_(getRowById_(SHEET_NAMES.CASES, caseId))) {
+        throw new Error(ACCESS_DENIED_MESSAGE);
+    }
+
     if (fileObject.mimeType !== 'application/pdf') {
         throw new Error("Security check failed: Only PDF files are allowed.");
     }
 
-    const newFileId = submitDocumentForReview(caseId, documentName, fileObject);
+    const newFileId = submitDocumentForReview_(caseId, documentName, fileObject);
     if (!newFileId) throw new Error("Document submission failed.");
 
     const fileUrl = `https://drive.google.com/file/d/${newFileId}`;
@@ -524,7 +546,7 @@ export function handleDocumentUpload(caseId, documentName, fileObject) {
         body: `Please review the submitted document here: ${fileUrl}`,
     };
 
-    addTask(caseId, reviewTask);
+    addTask_(caseId, reviewTask);
 
     return true;
 }
@@ -538,6 +560,7 @@ export function handleDocumentUpload(caseId, documentName, fileObject) {
  * @returns {boolean} True on success.
  */
 export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
+    requireAdmin_();
     const targetCase = getRowById_(SHEET_NAMES.CASES, caseId);
     if (!targetCase) throw new Error(`Case with ID "${caseId}" not found.`);
 
@@ -556,7 +579,7 @@ export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
         t.status !== TASK_STATUS.DONE
     );
     if (reviewTask) {
-        updateTaskStatus(reviewTask.id, TASK_STATUS.DONE);
+        updateTaskStatus_(reviewTask.id, TASK_STATUS.DONE);
     }
 
     if (isApproved) {
@@ -578,7 +601,7 @@ export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
                 }
                 sendEmailFromTemplate_(email, 'payroll_registration', placeholders);
             });
-            updateOnboardingStatus(targetCase.id, ONBOARDING_STATUS.ARRIVAL_PREP);
+            updateOnboardingStatus_(targetCase.id, ONBOARDING_STATUS.ARRIVAL_PREP);
         }
     } else {
         documentState.status = DOCUMENT_STATUS.REJECTED;
@@ -616,7 +639,8 @@ export function updateDocumentStatus(caseId, documentName, isApproved, reason) {
  * @returns {boolean} True on success.
  */
 export function markTaskAsDone(taskId) {
-    return updateTaskStatus(taskId, TASK_STATUS.DONE);
+    requireAdmin_();
+    return updateTaskStatus_(taskId, TASK_STATUS.DONE);
 }
 
 // endregion
@@ -630,9 +654,9 @@ export function markTaskAsDone(taskId) {
  * @param {string} caseId The ID of the case to update.
  * @param {string} newStatus The new status from the ONBOARDING_STATUS constants.
  */
-export function updateOnboardingStatus(caseId, newStatus) {
+export function updateOnboardingStatus_(caseId, newStatus) {
     // 1. Update the status in the database immediately.
-    const success = updateCaseField(caseId, 'status', newStatus);
+    const success = updateCaseField_(caseId, 'status', newStatus);
     if (!success) {
         console.error(`Failed to update status to "${newStatus}" for case ${caseId}. Halting further action.`);
         return;
@@ -741,13 +765,13 @@ function handlePreArrivalCommunication_(caseDetails) {
         sendEmailFromTemplate_(caseDetails.private_email, 'pre-arrival-welcome', placeholders);
 
         if (caseDetails.supervisor) {
-            addTask(caseDetails.id, {
+            addTask_(caseDetails.id, {
                 title: `Prepare for volunteer arrival: ${caseDetails.full_name}`,
                 owner: caseDetails.supervisor,
                 dueDate: arrivalDate,
             });
         }
-        updateCaseField(caseDetails.id, 'arrival_email_sent', true);
+        updateCaseField_(caseDetails.id, 'arrival_email_sent', true);
     }
 }
 
@@ -770,9 +794,9 @@ function handleInventoryAndFollowUpTasks_(caseDetails, caseTasks) {
             const keys = getAvailableLogisticsFromPodio_('Keys', location);
 
             // If items are not found in Podio, create tasks.
-            if (!computer) addTask(caseId, { title: `Prepare computer for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
-            if (!phone) addTask(caseId, { title: `Prepare phone for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
-            if (!keys && supervisor) addTask(caseId, { title: `Prepare keys for ${internName}`, owner: supervisor, dueDate: arrivalDate });
+            if (!computer) addTask_(caseId, { title: `Prepare computer for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
+            if (!phone) addTask_(caseId, { title: `Prepare phone for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
+            if (!keys && supervisor) addTask_(caseId, { title: `Prepare keys for ${internName}`, owner: supervisor, dueDate: arrivalDate });
 
         } catch (e) {
             // --- FALLBACK LOGIC ---
@@ -781,20 +805,20 @@ function handleInventoryAndFollowUpTasks_(caseDetails, caseTasks) {
             console.log(`Proceeding by creating fallback tasks for all required items.`);
 
             // Create tasks for all standard items as a fallback.
-            addTask(caseId, { title: `Prepare computer for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
-            addTask(caseId, { title: `Prepare phone for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
+            addTask_(caseId, { title: `Prepare computer for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
+            addTask_(caseId, { title: `Prepare phone for ${internName}`, owner: 'IT Admin', dueDate: arrivalDate });
             if (supervisor) {
-                addTask(caseId, { title: `Prepare keys for ${internName}`, owner: supervisor, dueDate: arrivalDate });
+                addTask_(caseId, { title: `Prepare keys for ${internName}`, owner: supervisor, dueDate: arrivalDate });
             }
         }
-        updateCaseField(caseId, 'inventory_check_done', true);
+        updateCaseField_(caseId, 'inventory_check_done', true);
     }
 
     if (!caseDetails.setup_tasks_created && supervisor) {
         console.log(`Creating IT setup check tasks for ${internName}...`);
-        addTask(caseId, { title: `Check if computer for ${internName} is set up correctly`, owner: supervisor, dueDate: arrivalDate });
-        addTask(caseId, { title: `Check if phone for ${internName} is set up correctly`, owner: supervisor, dueDate: arrivalDate });
-        updateCaseField(caseId, 'setup_tasks_created', true);
+        addTask_(caseId, { title: `Check if computer for ${internName} is set up correctly`, owner: supervisor, dueDate: arrivalDate });
+        addTask_(caseId, { title: `Check if phone for ${internName} is set up correctly`, owner: supervisor, dueDate: arrivalDate });
+        updateCaseField_(caseId, 'setup_tasks_created', true);
     }
 
     const itPrepTasks = caseTasks.filter(t => t.owner === 'IT Admin');
@@ -803,7 +827,7 @@ function handleInventoryAndFollowUpTasks_(caseDetails, caseTasks) {
         const receiveTaskExists = caseTasks.some(t => t.title === receiveTaskTitle);
         if (itTask.status === TASK_STATUS.DONE && !receiveTaskExists && supervisor) {
             console.log(`Creating "Receive IT" task for ${internName}...`);
-            addTask(caseId, { title: receiveTaskTitle, owner: supervisor, dueDate: arrivalDate });
+            addTask_(caseId, { title: receiveTaskTitle, owner: supervisor, dueDate: arrivalDate });
         }
     });
 }
@@ -832,12 +856,12 @@ function handleWelcomeMeetingTask_(caseDetails, caseTasks) {
 
     if (allPrepTasksDone) {
         console.log(`All prep tasks for ${caseDetails.full_name} are complete. Creating welcome meeting task...`);
-        addTask(caseDetails.id, {
+        addTask_(caseDetails.id, {
             title: `Conduct Welcome Meeting for ${caseDetails.full_name}`,
             owner: caseDetails.supervisor,
             dueDate: new Date(caseDetails.intern_starting_date),
         });
-        updateCaseField(caseDetails.id, 'welcome_meeting_task_created', true);
+        updateCaseField_(caseDetails.id, 'welcome_meeting_task_created', true);
     }
 }
 
@@ -854,12 +878,12 @@ function handleTrainingTask_(caseDetails, caseTasks) {
     if (welcomeMeetingTask && welcomeMeetingTask.status === TASK_STATUS.DONE) {
         console.log(`Welcome meeting for ${caseDetails.full_name} is complete. Creating training task...`);
         const twoWeeksLater = _getNBusinessDaysFrom(10);
-        addTask(caseDetails.id, {
+        addTask_(caseDetails.id, {
             title: `Conduct professional training for ${caseDetails.full_name}`,
             owner: caseDetails.supervisor,
             dueDate: twoWeeksLater,
         });
-        updateCaseField(caseDetails.id, 'training_task_created', true);
+        updateCaseField_(caseDetails.id, 'training_task_created', true);
     }
 }
 
@@ -930,7 +954,7 @@ function checkAndAdvanceOnboardingStatus_(caseId) {
 
             if (allPrepTasksDone) {
                 // Action: Advance the status.
-                updateOnboardingStatus(caseId, ONBOARDING_STATUS.WAITING_ARRIVAL);
+                updateOnboardingStatus_(caseId, ONBOARDING_STATUS.WAITING_ARRIVAL);
             }
             break;
 
@@ -939,7 +963,7 @@ function checkAndAdvanceOnboardingStatus_(caseId) {
             const welcomeMeetingTask = caseTasks.find(t => t.title.includes('Conduct Welcome Meeting'));
             if (welcomeMeetingTask && welcomeMeetingTask.status === TASK_STATUS.DONE) {
                 // Action: Advance the status.
-                updateOnboardingStatus(caseId, ONBOARDING_STATUS.IN_TRAINING);
+                updateOnboardingStatus_(caseId, ONBOARDING_STATUS.IN_TRAINING);
             }
             break;
 
@@ -948,7 +972,7 @@ function checkAndAdvanceOnboardingStatus_(caseId) {
             const trainingTask = caseTasks.find(t => t.title.includes('Conduct professional training'));
             if (trainingTask && trainingTask.status === TASK_STATUS.DONE) {
                 // Action: Advance the status.
-                updateOnboardingStatus(caseId, ONBOARDING_STATUS.COMPLETE);
+                updateOnboardingStatus_(caseId, ONBOARDING_STATUS.COMPLETE);
             }
             break;
     }
@@ -959,10 +983,10 @@ function checkAndAdvanceOnboardingStatus_(caseId) {
 
 /**
  * Main function to be run on a daily time-based trigger.
- * @public
  * Its only job is to handle time-sensitive pre-arrival communications.
+ * @private
  */
-export function dailyOnboardingCheck() {
+export function dailyOnboardingCheck_() {
     const allCases = getAllRows_(SHEET_NAMES.CASES);
 
     // Find cases that are in the "Arrival Prep" stage.
@@ -979,5 +1003,98 @@ export function dailyOnboardingCheck() {
             // Continue to the next case even if one fails.
         }
     }
+}
+// endregion
+
+// region Guarded Entry Points
+// Every function below is reachable through google.script.run, so each one
+// checks its caller before it calls the internal function of the same name
+// with a trailing underscore. Internal code calls the underscored versions.
+
+/**
+ * Updates the status of a single task. Admins only.
+ * @param {string} taskId The ID of the task.
+ * @param {string} newStatus The new status.
+ * @returns {boolean} True on success.
+ */
+export function updateTaskStatus(taskId, newStatus) {
+    requireAdmin_();
+    return updateTaskStatus_(taskId, newStatus);
+}
+
+/**
+ * Adds a new case. Admins only.
+ * @param {Object} caseData The raw data for the new case.
+ * @returns {Object} The full case object that was created.
+ */
+export function addCase(caseData) {
+    requireAdmin_();
+    return addCase_(caseData);
+}
+
+/**
+ * Saves a file to Drive and updates the case's document checklist. Admins only;
+ * interns upload through handleDocumentUpload.
+ * @param {string} caseId The ID of the case.
+ * @param {string} documentName The type of document being submitted.
+ * @param {Object} fileObject A simple object with file data from the client {bytes, mimeType, name}.
+ * @returns {string|null} The ID of the newly created file, or null on failure.
+ */
+export function submitDocumentForReview(caseId, documentName, fileObject) {
+    requireAdmin_();
+    return submitDocumentForReview_(caseId, documentName, fileObject);
+}
+
+/**
+ * Adds a new task, creates a calendar event, and sends a notification. Admins only.
+ * @param {string} caseId The ID of the case this task belongs to.
+ * @param {Object} taskData The data for the new task.
+ */
+export function addTask(caseId, taskData) {
+    requireAdmin_();
+    return addTask_(caseId, taskData);
+}
+
+/**
+ * Processes a new onboarding case. Admins only; the form trigger calls
+ * processNewOnboardingCase_ directly.
+ * @param {Object} caseData The data object from the form.
+ * @returns {Object} The created case object.
+ */
+export function processNewOnboardingCase(caseData) {
+    requireAdmin_();
+    return processNewOnboardingCase_(caseData);
+}
+
+/**
+ * Updates a field for a specific onboarding case. Admins only.
+ * @param {string} caseId The ID of the case to update.
+ * @param {string} fieldName The header name of the field to update.
+ * @param {any} newValue The new value to add or update.
+ * @returns {boolean} True if the update was successful.
+ */
+export function updateCaseField(caseId, fieldName, newValue) {
+    requireAdmin_();
+    return updateCaseField_(caseId, fieldName, newValue);
+}
+
+/**
+ * Updates the status for a case and triggers the next automations. Admins only.
+ * @param {string} caseId The ID of the case to update.
+ * @param {string} newStatus The new status from the ONBOARDING_STATUS constants.
+ */
+export function updateOnboardingStatus(caseId, newStatus) {
+    requireAdmin_();
+    return updateOnboardingStatus_(caseId, newStatus);
+}
+
+/**
+ * Entry point for the daily time-based trigger. Runs only when called by one
+ * of this project's triggers, or by an admin.
+ * @param {Object} e The event object from the time-based trigger.
+ */
+export function dailyOnboardingCheck(e) {
+    requireTriggerOrAdmin_(e);
+    return dailyOnboardingCheck_();
 }
 // endregion

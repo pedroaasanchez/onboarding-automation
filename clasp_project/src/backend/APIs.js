@@ -4,6 +4,8 @@
  * Google Workspace APIs (Gmail, Drive, Podio, etc.).
  */
 
+import { getAccessToken_ } from './PodioAuthService';
+
 export const ROOT_FOLDER_NAME = 'oboarding_cases_bachelor_thesis';
 const TEMPLATES_FOLDER_NAME = 'templates_onboarding_bachelor_thesis';
 
@@ -429,7 +431,7 @@ export function getAssignedLogisticsFromPodio_(internEmail) {
  * @private
  */
 function podioApiRequest_(endpoint, method = 'GET', payload = {}) {
-  const accessToken = getAccessToken(); // This function is in PodioAuthService.gs
+  const accessToken = getAccessToken_();
   const baseUrl = 'https://api.podio.com/';
   const url = baseUrl + endpoint;
 

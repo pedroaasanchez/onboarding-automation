@@ -1,11 +1,16 @@
-import { processNewOnboardingCase } from './Controller';
+import { processNewOnboardingCase_ } from './Controller';
+import { requireTriggerOrAdmin_ } from './Auth';
 
 /**
  * This function runs when a user submits the Google Form.
  * It parses the form data and passes it to the database function.
+ * Because the function is global, the client can call it too, so it only
+ * runs for events from this project's own triggers, or for an admin.
  * @param {Object} e The event object from the form submission trigger.
  */
 export function onFormSubmit(e) {
+  requireTriggerOrAdmin_(e);
+
   try {
     const caseData = {
       firstName: e.namedValues['First Name'][0],
@@ -17,7 +22,7 @@ export function onFormSubmit(e) {
     };
 
     // Call the database function with the clean data object.
-    const newCase = processNewOnboardingCase(caseData);
+    const newCase = processNewOnboardingCase_(caseData);
 
     // Log success
     console.log(`Successfully created new case: ${newCase.id}`);

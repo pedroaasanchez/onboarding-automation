@@ -76,8 +76,11 @@ global.UrlFetchApp = {
   fetch: jest.fn(() => mockFetchResponse),
 };
 
-// Mock the global getAccessToken function from PodioAuthService.gs
+// Mock the getAccessToken_ function from PodioAuthService.js
 global.getAccessToken = jest.fn();
+jest.mock('../../src/backend/PodioAuthService', () => ({
+  getAccessToken_: (...args) => global.getAccessToken(...args),
+}));
 
 // Mock console to verify logging behavior
 global.console = {
