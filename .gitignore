@@ -35,3 +35,8 @@ yarn-error.log*
 # outputs files
 *.pdf
 
+
+# Generated documentation and coverage reports (regenerate with
+# `npm run docs:code` / `npm run test:coverage` in clasp_project)
+/clasp_project/docs/
+coverage/
