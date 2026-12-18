@@ -1,3 +1,5 @@
+import { el, safeUrl } from './dom.js';
+
 // --- MODULE-LEVEL STATE ---
 let currentCaseData = {};
 let webAppUrl = '';
@@ -62,7 +64,7 @@ function renderPage(caseDetails) {
   
   // Populate the status dropdown
   const statusSelect = document.getElementById('status-select');
-  statusSelect.innerHTML = ''; // Clear previous options
+  statusSelect.replaceChildren(); // Clear previous options
   const allowedStatuses = ['Initiated', 'Arrival Prep', 'Waiting Arrival', 'In Training', 'On Hold', 'Cancelled', 'Complete'];
   allowedStatuses.forEach(status => {
       const option = document.createElement('option');
@@ -73,61 +75,78 @@ function renderPage(caseDetails) {
   statusSelect.value = caseDetails.status || 'Initiated';
 
 
-  // Render tasks
+  // Render tasks. Every value is set as text or an attribute, never parsed as HTML.
   const tasksBody = document.getElementById('tasks-table-body');
-  tasksBody.innerHTML = '';
+  tasksBody.replaceChildren();
   if (caseDetails.checklist && caseDetails.checklist.length > 0) {
     caseDetails.checklist.forEach(task => {
       const deadline = task.due_date ? new Date(task.due_date).toLocaleDateString('de-DE') : '-';
-      let actionCell = '';
+      const actionCell = el('td', { className: 'px-4 py-3' });
       if (task.status !== 'Done') {
-        actionCell = `<button data-task-id="${task.id}" class="text-xs text-green-700 hover:underline">Mark as Done</button>`;
+        actionCell.appendChild(el('button', {
+          className: 'text-xs text-green-700 hover:underline',
+          attrs: { 'data-task-id': task.id },
+          text: 'Mark as Done',
+        }));
       }
-      tasksBody.innerHTML += `
-      <tr class="text-sm">
-        <td class="px-4 py-3">${task.title || '-'}</td>
-        <td class="px-4 py-3">${task.owner || '-'}</td>
-        <td class="px-4 py-3">${deadline}</td>
-        <td class="px-4 py-3">${task.status || '-'}</td>
-        <td class="px-4 py-3">${actionCell}</td>
-      </tr>`;
+      tasksBody.appendChild(el('tr', { className: 'text-sm' }, [
+        el('td', { className: 'px-4 py-3', text: task.title || '-' }),
+        el('td', { className: 'px-4 py-3', text: task.owner || '-' }),
+        el('td', { className: 'px-4 py-3', text: deadline }),
+        el('td', { className: 'px-4 py-3', text: task.status || '-' }),
+        actionCell,
+      ]));
     });
   } else {
-    tasksBody.innerHTML = '<tr><td colspan="5" class="px-4 py-3 text-center text-gray-500">No tasks found.</td></tr>';
+    tasksBody.replaceChildren(el('tr', {}, [
+      el('td', {
+        className: 'px-4 py-3 text-center text-gray-500',
+        attrs: { colspan: 5 },
+        text: 'No tasks found.',
+      }),
+    ]));
   }
 
   // Render documents
   const docList = document.getElementById('documents-list');
-  docList.innerHTML = '';
+  docList.replaceChildren();
   const checklist = caseDetails.document_checklist || {};
   const docNames = Object.keys(checklist);
   if (docNames.length > 0) {
     docNames.forEach(name => {
-      const doc = checklist[name];
-      const fileLink = doc.fileUrl ? `<a href="${doc.fileUrl}" target="_blank" class="text-red-600 hover:underline">View File</a>` : '<span>No file</span>';
-      let actionButtons = '';
+      const doc = checklist[name] || {};
+      const fileLink = doc.fileUrl
+        ? el('a', {
+            className: 'text-red-600 hover:underline',
+            attrs: { href: safeUrl(doc.fileUrl), target: '_blank', rel: 'noopener noreferrer' },
+            text: 'View File',
+          })
+        : el('span', { text: 'No file' });
+      const actions = el('div', { className: 'flex items-center gap-4' }, [fileLink]);
       if (doc.status === 'submitted_for_review') {
-        actionButtons = `
-          <div class="flex gap-2">
-            <button data-action="approve" data-doc-name="${name}" class="text-xs text-green-700 hover:underline">Approve</button>
-            <button data-action="reject" data-doc-name="${name}" class="text-xs text-red-700 hover:underline">Reject</button>
-          </div>`;
+        actions.appendChild(el('div', { className: 'flex gap-2' }, [
+          el('button', {
+            className: 'text-xs text-green-700 hover:underline',
+            attrs: { 'data-action': 'approve', 'data-doc-name': name },
+            text: 'Approve',
+          }),
+          el('button', {
+            className: 'text-xs text-red-700 hover:underline',
+            attrs: { 'data-action': 'reject', 'data-doc-name': name },
+            text: 'Reject',
+          }),
+        ]));
       }
-      const listItem = `
-        <li class="flex items-center justify-between text-sm">
-          <div>
-            <p class="font-medium text-gray-900">${name}</p>
-            <p class="text-gray-500">Status: ${doc.status}</p>
-          </div>
-          <div class="flex items-center gap-4">
-            ${fileLink}
-            ${actionButtons}
-          </div>
-        </li>`;
-      docList.innerHTML += listItem;
+      docList.appendChild(el('li', { className: 'flex items-center justify-between text-sm' }, [
+        el('div', {}, [
+          el('p', { className: 'font-medium text-gray-900', text: name }),
+          el('p', { className: 'text-gray-500', text: `Status: ${doc.status}` }),
+        ]),
+        actions,
+      ]));
     });
   } else {
-    docList.innerHTML = '<p class="text-sm text-gray-500">No documents required or found.</p>';
+    docList.replaceChildren(el('p', { className: 'text-sm text-gray-500', text: 'No documents required or found.' }));
   }
 
   document.getElementById('notes-textarea').value = caseDetails.notes || '';

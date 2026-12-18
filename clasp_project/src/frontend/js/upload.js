@@ -1,3 +1,5 @@
+import { el } from './dom.js';
+
 // --- MODULE-LEVEL STATE ---
 // This variable is now scoped to this module, not the global window object.
 let currentCaseData = null;
@@ -63,7 +65,7 @@ function renderPage(caseDetails) {
   document.getElementById('page-header').textContent = `Add Documents to Case Nr. ${caseDetails.id}`;
 
   const statusList = document.getElementById('status-list');
-  statusList.innerHTML = '';
+  statusList.replaceChildren();
   // Check if it's a string first for safety.
   const checklist = typeof caseDetails.document_checklist === 'string'
     ? JSON.parse(caseDetails.document_checklist || '{}')
@@ -71,7 +73,9 @@ function renderPage(caseDetails) {
 
   for (const docName in checklist) {
     const doc = checklist[docName];
-    statusList.innerHTML += `<div class="text-sm">${docName}: <span class="font-medium">${doc.status}</span></div>`;
+    statusList.appendChild(el('div', { className: 'text-sm', text: `${docName}: ` }, [
+      el('span', { className: 'font-medium', text: doc && doc.status }),
+    ]));
   }
 
   const docSelect = document.getElementById('document-type-select');
