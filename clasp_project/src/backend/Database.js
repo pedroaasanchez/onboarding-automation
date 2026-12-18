@@ -41,6 +41,22 @@ export function getRowById_(sheetName, recordId) {
 }
 
 /**
+ * Makes a value safe to write to a cell. Strings that start with = + - @
+ * (or a tab/carriage return) would be interpreted by Sheets as a formula,
+ * so form input like "=IMPORTXML(...)" gets a leading apostrophe, which
+ * Sheets stores as plain text and does not display.
+ * @private
+ * @param {any} value The value to write.
+ * @returns {any} The value, escaped if it is a formula-like string.
+ */
+export function toSafeCellValue_(value) {
+  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(value)) {
+    return `'${value}`;
+  }
+  return value;
+}
+
+/**
  * A generic helper to find a specific cell by record ID and header name, and update its value.
  * @private
  * @param {string} sheetName The name of the sheet to modify.
@@ -60,7 +76,7 @@ export function updateCell_(sheetName, recordId, fieldToUpdate, newValue) {
 
   for (let i = 1; i < data.length; i++) {
     if (data[i][idColIndex] === recordId) {
-      sheet.getRange(i + 1, fieldColIndex + 1).setValue(newValue);
+      sheet.getRange(i + 1, fieldColIndex + 1).setValue(toSafeCellValue_(newValue));
       return true;
     }
   }
@@ -78,7 +94,7 @@ export function appendRow_(sheetName, dataObject) {
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
   if (!sheet) throw new Error(`Sheet "${sheetName}" not found.`);
   const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-  const newRow = headers.map(header => dataObject[header] || '');
+  const newRow = headers.map(header => toSafeCellValue_(dataObject[header] || ''));
 
   sheet.appendRow(newRow);
 }

@@ -59,3 +59,14 @@ function updateOnboardingStatus(caseId, newStatus){
 function getFormUrl(){
   return exports.getFormUrl();
 }
+// --- Podio OAuth Entry Points ---
+
+// Run once from the Apps Script editor; logs the Podio authorization URL.
+function showAuthorizationUrl(){
+  return exports.showAuthorizationUrl();
+}
+
+// Called by Apps Script via the /usercallback URL after the state token is validated.
+function authCallback(e){
+  return exports.authCallback(e);
+}

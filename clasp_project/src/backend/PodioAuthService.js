@@ -20,10 +20,11 @@ export function showAuthorizationUrl() {
 }
 
 /**
- * A callback function for the OAuth 2.0 flow. This function will be executed
- * when the user authorizes the script. It receives the authorization code
- * and exchanges it for an access token.
- * @param {Object} e The event parameter from the web app trigger.
+ * A callback function for the OAuth 2.0 flow. Podio redirects to the
+ * script's /usercallback URL; Apps Script validates the state token created
+ * in getAuthorizationUrl_ and only then calls this function, which exchanges
+ * the authorization code for an access token.
+ * @param {Object} e The callback request, with the code in e.parameter.
  * Admins only.
  * @returns {ContentService} A message indicating the result of the authorization.
  */
@@ -76,30 +77,52 @@ export function getAccessToken_() {
 // --- Private Helper Functions ---
 
 /**
- * Constructs the Podio authorization URL.
- * Replace 'CLIENT_ID' and 'REDIRECT_URI' with the actual
- * Podio client ID and the redirect URI for Apps Script web app.
+ * Reads the Podio client credentials from the Script Properties.
+ * Set `podio.clientId` and `podio.clientSecret` under
+ * Project Settings > Script Properties before authorizing.
+ * @returns {{clientId: string, clientSecret: string}}
+ * @private
+ */
+function getClientCredentials_() {
+  const properties = PropertiesService.getScriptProperties();
+  const clientId = properties.getProperty('podio.clientId');
+  const clientSecret = properties.getProperty('podio.clientSecret');
+  if (!clientId || !clientSecret) {
+    throw new Error('Podio client ID/secret missing. Set podio.clientId and podio.clientSecret in the Script Properties.');
+  }
+  return { clientId, clientSecret };
+}
+
+/**
+ * The OAuth redirect URI. Apps Script routes requests to this URL to the
+ * function named in the state token, so it must be registered in the
+ * Podio app settings as the redirect URI.
+ * @returns {string}
+ * @private
+ */
+function getRedirectUri_() {
+  return `https://script.google.com/macros/d/${ScriptApp.getScriptId()}/usercallback`;
+}
+
+/**
+ * Constructs the Podio authorization URL. The state parameter is an Apps
+ * Script state token: Apps Script checks it on the way back (CSRF
+ * protection) and routes the callback to authCallback.
  * @returns {string} The authorization URL.
  * @private
  */
 function getAuthorizationUrl_() {
-  const properties = PropertiesService.getUserProperties();
-  // --- IMPORTANT ---
-  // Store Client ID and Secret in the script properties for security.
-  // Can be added by going to "Project Settings" > "Script Properties".
-  properties.setProperties({
-    'podio.clientId': 'CLIENT_ID',
-    'podio.clientSecret': 'CLIENT_SECRET',
-  });
+  const { clientId } = getClientCredentials_();
+  const state = ScriptApp.newStateToken()
+    .withMethod('authCallback')
+    .withTimeout(600)
+    .createToken();
 
-
-  const clientId = properties.getProperty('podio.clientId');
-  // --- IMPORTANT ---
-  // The redirect URI must match the one configured in Podio developer settings.
-  // It will be the URL of the deployed Apps Script web app.
-  const redirectUri = ScriptApp.getService().getUrl();
-
-  return `https://podio.com/oauth/authorize?client_id=${clientId}&redirect_uri=${redirectUri}&response_type=code`;
+  return 'https://podio.com/oauth/authorize'
+    + `?client_id=${encodeURIComponent(clientId)}`
+    + `&redirect_uri=${encodeURIComponent(getRedirectUri_())}`
+    + '&response_type=code'
+    + `&state=${encodeURIComponent(state)}`;
 }
 
 /**
@@ -108,10 +131,8 @@ function getAuthorizationUrl_() {
  * @private
  */
 function exchangeCodeForToken_(code) {
-  const properties = PropertiesService.getUserProperties();
-  const clientId = properties.getProperty('podio.clientId');
-  const clientSecret = properties.getProperty('podio.clientSecret');
-  const redirectUri = ScriptApp.getService().getUrl();
+  const { clientId, clientSecret } = getClientCredentials_();
+  const redirectUri = getRedirectUri_();
 
   const url = 'https://api.podio.com/oauth/token';
   const options = {
@@ -138,10 +159,8 @@ function exchangeCodeForToken_(code) {
  * @private
  */
 function refreshAccessToken_() {
-  const properties = PropertiesService.getUserProperties();
-  const clientId = properties.getProperty('podio.clientId');
-  const clientSecret = properties.getProperty('podio.clientSecret');
-  const refreshToken = properties.getProperty('podio.refreshToken');
+  const { clientId, clientSecret } = getClientCredentials_();
+  const refreshToken = PropertiesService.getUserProperties().getProperty('podio.refreshToken');
 
   if (!refreshToken) {
     throw new Error('No refresh token found. Please re-authorize the script.');

@@ -133,6 +133,16 @@ describe('updateCell_', () => {
     expect(mockSetValue).toHaveBeenCalledWith('Done');
   });
 
+  it('should write a formula-like value as plain text', () => {
+    const mockData = [['id', 'name', 'status'], ['1', 'Alice', 'Pending']];
+    mockGetSheetByName = jest.fn().mockReturnValue({
+      getDataRange: () => ({ getValues: () => [...mockData] }),
+      getRange: mockGetRange,
+    });
+    db.updateCell_('MySheet', '1', 'name', '+SUM(1,2)');
+    expect(mockSetValue).toHaveBeenCalledWith("'+SUM(1,2)");
+  });
+
   // --- RED TEST: Record ID Not Found ---
   it('should return false if the record ID is not found', () => {
     // ARRANGE
@@ -172,6 +182,17 @@ describe('updateCell_', () => {
 // =========================================================================
 // TEST SUITE: appendRow_
 // =========================================================================
+describe('toSafeCellValue_', () => {
+  it.each(['=IMPORTXML("http://x","//a")', '+1+1', '-2+3', '@SUM(A1)', '\t=1'])(
+    'should prefix formula-like string %p with an apostrophe', (value) => {
+      expect(db.toSafeCellValue_(value)).toBe(`'${value}`);
+    });
+
+  it.each(['Alice', '{"a":1}', '', 42, null])('should leave %p unchanged', (value) => {
+    expect(db.toSafeCellValue_(value)).toBe(value);
+  });
+});
+
 describe('appendRow_', () => {
   let mockappendRow;
 
@@ -196,6 +217,11 @@ describe('appendRow_', () => {
     // ASSERT
     expect(mockappendRow).toHaveBeenCalledTimes(1);
     expect(mockappendRow).toHaveBeenCalledWith(['3', 'Charlie', 'New']);
+  });
+
+  it('should write formula-like form input as plain text', () => {
+    db.appendRow_('MySheet', { id: '5', name: '=HYPERLINK("http://evil")', status: 'New' });
+    expect(mockappendRow).toHaveBeenCalledWith(['5', '\'=HYPERLINK("http://evil")', 'New']);
   });
 
   // --- RED TEST: Sheet Not Found ---

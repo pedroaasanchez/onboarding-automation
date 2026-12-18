@@ -41,6 +41,10 @@ import {
 // endregion
 
 // region Constants
+// Upload limits for handleDocumentUpload.
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
+const PDF_MAGIC_BYTES = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
+
 const SHEET_NAMES = {
     CASES: 'OnboardingCases',
     TASKS: 'Tasks',
@@ -524,6 +528,14 @@ export function handleDocumentUpload(caseId, documentName, fileObject) {
     }
 
     if (fileObject.mimeType !== 'application/pdf') {
+        throw new Error("Security check failed: Only PDF files are allowed.");
+    }
+    const bytes = fileObject.bytes || [];
+    if (bytes.length > MAX_UPLOAD_BYTES) {
+        throw new Error("Security check failed: File is larger than 10 MB.");
+    }
+    // The MIME type comes from the browser, so also check the PDF signature.
+    if (!PDF_MAGIC_BYTES.every((b, i) => bytes[i] === b)) {
         throw new Error("Security check failed: Only PDF files are allowed.");
     }
 
