@@ -7,8 +7,14 @@ const Code = require("../../src/backend/Code");
 
 // Mock the Controller module. This replaces the real module with mock definitions.
 jest.mock("../../src/backend/Controller", () => ({
-    processNewOnboardingCase: jest.fn(),
+    processNewOnboardingCase_: jest.fn(),
 }), { virtual: true });
+
+// Mock the Auth module so each test can decide whether the caller passes.
+jest.mock("../../src/backend/Auth", () => ({
+    requireTriggerOrAdmin_: jest.fn(),
+}), { virtual: true });
+const Auth = require("../../src/backend/Auth");
 
 // Now, require the mocked module to get a handle on the mock function
 const Controller = require("../../src/backend/Controller");
@@ -19,7 +25,7 @@ global.console = {
     error: jest.fn(),
 };
 
-global.processNewOnboardingCase = Controller.processNewOnboardingCase;
+global.processNewOnboardingCase_ = Controller.processNewOnboardingCase_;
 
 describe('onFormSubmit', () => {
 
@@ -44,9 +50,9 @@ describe('onFormSubmit', () => {
   };
 
   // ## Green Case: Successful Submission
-  it('should parse form data and call processNewOnboardingCase on success', () => {
+  it('should parse form data and call processNewOnboardingCase_ on success', () => {
     // Arrange
-    Controller.processNewOnboardingCase.mockReturnValue({ id: 'case-123' });
+    Controller.processNewOnboardingCase_.mockReturnValue({ id: 'case-123' });
     const mockEvent = createMockEvent();
     const expectedCaseData = {
       firstName: 'John',
@@ -61,8 +67,8 @@ describe('onFormSubmit', () => {
     Code.onFormSubmit(mockEvent);
 
     // Assert
-    expect(Controller.processNewOnboardingCase).toHaveBeenCalledWith(expectedCaseData);
-    expect(Controller.processNewOnboardingCase).toHaveBeenCalledTimes(1);
+    expect(Controller.processNewOnboardingCase_).toHaveBeenCalledWith(expectedCaseData);
+    expect(Controller.processNewOnboardingCase_).toHaveBeenCalledTimes(1);
     // Assert that the success message was logged to the console.
     expect(console.log).toHaveBeenCalledWith('Successfully created new case: case-123');
     // Ensure no error was logged.
@@ -70,10 +76,10 @@ describe('onFormSubmit', () => {
   });
 
   // ## Red Case: Error during processing
-  it('should log an error if processNewOnboardingCase throws an exception', () => {
+  it('should log an error if processNewOnboardingCase_ throws an exception', () => {
     // Arrange
     const error = new Error('Database connection failed');
-    Controller.processNewOnboardingCase.mockImplementation(() => {
+    Controller.processNewOnboardingCase_.mockImplementation(() => {
       throw error;
     });
     const mockEvent = createMockEvent();
@@ -83,10 +89,29 @@ describe('onFormSubmit', () => {
 
     // Assert
     // Check that the function was still called.
-    expect(Controller.processNewOnboardingCase).toHaveBeenCalled();
+    expect(Controller.processNewOnboardingCase_).toHaveBeenCalled();
     // Check that the catch block logged the correct error message.
     expect(console.error).toHaveBeenCalledWith('Failed to add case: Database connection failed');
     // Ensure no success message was logged.
     expect(console.log).not.toHaveBeenCalled();
+  });
+
+  // ## Authorization
+  it('should check the caller with the trigger event before doing anything', () => {
+    const mockEvent = { ...createMockEvent(), triggerUid: '12345' };
+    Controller.processNewOnboardingCase_.mockReturnValue({ id: 'case-123' });
+
+    Code.onFormSubmit(mockEvent);
+
+    expect(Auth.requireTriggerOrAdmin_).toHaveBeenCalledWith(mockEvent);
+  });
+
+  it('should reject a call that is neither a project trigger nor an admin', () => {
+    Auth.requireTriggerOrAdmin_.mockImplementationOnce(() => {
+      throw new Error('Access denied: you are not authorized to perform this action.');
+    });
+
+    expect(() => Code.onFormSubmit(createMockEvent())).toThrow('Access denied');
+    expect(Controller.processNewOnboardingCase_).not.toHaveBeenCalled();
   });
 });

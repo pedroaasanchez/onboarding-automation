@@ -59,6 +59,12 @@ global.console = {
     warn: jest.fn(),
 };
 
+// Mock the Auth module so each test can decide whether the caller is an admin.
+jest.mock("../../src/backend/Auth", () => ({
+    requireAdmin_: jest.fn(),
+}), { virtual: true });
+const Auth = require("../../src/backend/Auth");
+
 // Now, require the module-under-test.
 const PodioAuth = require("../../src/backend/PodioAuthService");
 
@@ -223,6 +229,42 @@ describe('PodioAuthService', () => {
 
             // Act & Assert
             expect(() => PodioAuth.getAccessToken()).toThrow('No refresh token found. Please re-authorize the script.');
+        });
+    });
+
+    // --- Test Suite for authorization ---
+    describe('authorization', () => {
+        const denyAccess = () => {
+            Auth.requireAdmin_.mockImplementation(() => {
+                throw new Error('Access denied: you are not authorized to perform this action.');
+            });
+        };
+
+        afterEach(() => {
+            Auth.requireAdmin_.mockReset();
+        });
+
+        it.each([
+            ['showAuthorizationUrl', () => PodioAuth.showAuthorizationUrl()],
+            ['authCallback', () => PodioAuth.authCallback({ parameter: { code: 'abc' } })],
+            ['getAccessToken', () => PodioAuth.getAccessToken()],
+        ])('%s should reject callers who are not admins', (_name, call) => {
+            denyAccess();
+
+            expect(call).toThrow('Access denied');
+            expect(UrlFetchApp.fetch).not.toHaveBeenCalled();
+            expect(PropertiesService.getUserProperties().setProperties).not.toHaveBeenCalled();
+        });
+
+        it('getAccessToken_ should not check the caller, so triggers can reach Podio', () => {
+            denyAccess();
+            mockUserProperties = {
+                'podio.accessToken': 'valid-token',
+                'podio.tokenExpiration': (Date.now() + 3600 * 1000).toString(),
+            };
+
+            expect(PodioAuth.getAccessToken_()).toBe('valid-token');
+            expect(Auth.requireAdmin_).not.toHaveBeenCalled();
         });
     });
 });

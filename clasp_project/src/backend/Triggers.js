@@ -10,8 +10,8 @@ function onFormSubmit(e) {
   exports.onFormSubmit(e);
 }
 
-function dailyOnboardingCheck(){
-  return exports.dailyOnboardingCheck();
+function dailyOnboardingCheck(e){
+  return exports.dailyOnboardingCheck(e);
 }
 
 // --- Frontend (google.script.run) Entry Points ---
