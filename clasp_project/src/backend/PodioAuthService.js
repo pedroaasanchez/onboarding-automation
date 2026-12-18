@@ -3,13 +3,17 @@
  * It handles the OAuth 2.0 flow and uses PropertiesService to store credentials.
  */
 
+import { requireAdmin_ } from './Auth';
+
 // --- Public Functions ---
 
 /**
  * Creates the authorization URL and logs it for the user to copy.
  * This should be run once manually from the Apps Script editor to authorize the script.
+ * Admins only.
  */
 export function showAuthorizationUrl() {
+  requireAdmin_();
   const authUrl = getAuthorizationUrl_();
   console.log('Please visit the following URL to authorize the script:');
   console.log(authUrl);
@@ -20,9 +24,11 @@ export function showAuthorizationUrl() {
  * when the user authorizes the script. It receives the authorization code
  * and exchanges it for an access token.
  * @param {Object} e The event parameter from the web app trigger.
+ * Admins only.
  * @returns {ContentService} A message indicating the result of the authorization.
  */
 export function authCallback(e) {
+  requireAdmin_();
   const code = e.parameter.code;
   if (code) {
     try {
@@ -38,10 +44,21 @@ export function authCallback(e) {
 }
 
 /**
- * Gets a valid access token. If the current token is expired, it will be refreshed.
+ * Gets a valid access token for an admin. Server code uses getAccessToken_,
+ * which does not check the caller, so that triggers can reach Podio too.
  * @returns {string} The access token.
  */
 export function getAccessToken() {
+  requireAdmin_();
+  return getAccessToken_();
+}
+
+/**
+ * Gets a valid access token. If the current token is expired, it will be refreshed.
+ * @private
+ * @returns {string} The access token.
+ */
+export function getAccessToken_() {
   const properties = PropertiesService.getUserProperties();
   const accessToken = properties.getProperty('podio.accessToken');
   const tokenExpiration = properties.getProperty('podio.tokenExpiration');
