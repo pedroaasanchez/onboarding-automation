@@ -1,4 +1,5 @@
 // src/frontend/js/index.js
+import { el } from './dom.js';
 
 // --- GLOBAL STATE ---
 let allCases = [];
@@ -52,29 +53,35 @@ function renderTable(casesToRender) {
   }
 
   casesToRender.forEach(function (c) {
-    const row = document.createElement('tr');
-    row.className = 'hover:bg-gray-50';
-    const detailsUrl = `${WEB_APP_URL}?page=details&caseId=${c.id}`;
-    row.innerHTML = `
-      <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-        <a href="${detailsUrl}" class="text-red-600 hover:text-red-800 hover:underline">${c.id || 'N/A'}</a>
-      </td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">${c.full_name || 'N/A'}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${c.office || 'N/A'}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${c.supervisor || 'N/A'}</td>
-      <td class="px-6 py-4 whitespace-nowrap text-sm">${getStatusPill(c.status)}</td>
-    `;
+    const detailsUrl = `${WEB_APP_URL}?page=details&caseId=${encodeURIComponent(c.id ?? '')}`;
+    const cellClass = 'px-6 py-4 whitespace-nowrap text-sm';
+    const row = el('tr', { className: 'hover:bg-gray-50' }, [
+      el('td', { className: `${cellClass} font-medium text-gray-900` }, [
+        el('a', {
+          className: 'text-red-600 hover:text-red-800 hover:underline',
+          attrs: { href: detailsUrl },
+          text: c.id || 'N/A',
+        }),
+      ]),
+      el('td', { className: `${cellClass} text-gray-700`, text: c.full_name || 'N/A' }),
+      el('td', { className: `${cellClass} text-gray-500`, text: c.office || 'N/A' }),
+      el('td', { className: `${cellClass} text-gray-500`, text: c.supervisor || 'N/A' }),
+      el('td', { className: cellClass }, [getStatusPill(c.status)]),
+    ]);
     tableBody.appendChild(row);
   });
 }
 
 function getStatusPill(status) {
   let colorClasses = 'bg-gray-100 text-gray-800';
-  const lowerStatus = (status || '').toLowerCase();
+  const lowerStatus = String(status || '').toLowerCase();
   if (lowerStatus === 'in vorbereitung') colorClasses = 'bg-yellow-100 text-yellow-800';
   else if (lowerStatus === 'aktiv' || lowerStatus === 'active') colorClasses = 'bg-green-100 text-green-800';
   else if (lowerStatus === 'abgelehnt' || lowerStatus === 'rejected') colorClasses = 'bg-red-100 text-red-800';
-  return `<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${colorClasses}">${status}</span>`;
+  return el('span', {
+    className: `px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${colorClasses}`,
+    text: status,
+  });
 }
 
 function handleSearch(event) {
@@ -106,5 +113,13 @@ function handleSort(event) {
 
 function showError(error) {
   const tableBody = document.getElementById('dashboard-table-body');
-  tableBody.innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-red-600">Error loading data: ${error.message}</td></tr>`;
+  tableBody.replaceChildren(
+    el('tr', {}, [
+      el('td', {
+        className: 'px-6 py-4 text-center text-red-600',
+        attrs: { colspan: 5 },
+        text: `Error loading data: ${error && error.message}`,
+      }),
+    ])
+  );
 }

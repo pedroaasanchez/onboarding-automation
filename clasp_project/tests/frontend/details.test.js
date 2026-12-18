@@ -563,4 +563,31 @@ describe('Case Details Page (details.js)', () => {
             expect(google.script.run.getOnboardingDetails).toHaveBeenCalledTimes(1);
         });
     });
+
+    describe('Escaping of stored values', () => {
+        it('renders task and document values as text, and blocks script URLs', async () => {
+            const payload = '<img src=x onerror="window.__xss=1">';
+            google.script.run.getOnboardingDetails = jest.fn(function () {
+                this._successHandler({
+                    id: 'C-123',
+                    full_name: payload,
+                    status: 'Initiated',
+                    checklist: [{ id: '"><img src=x>', title: payload, owner: payload, status: payload }],
+                    document_checklist: {
+                        [payload]: { status: 'submitted_for_review', fileUrl: 'javascript:alert(1)' },
+                    },
+                });
+            });
+            initialize('C-123');
+            await flushPromises();
+
+            const main = document.getElementById('main-content');
+            expect(main.querySelector('img')).toBeNull();
+            expect(document.getElementById('tasks-table-body').textContent).toContain(payload);
+            expect(document.getElementById('documents-list').textContent).toContain(payload);
+            expect(document.querySelector('[data-task-id]').dataset.taskId).toBe('"><img src=x>');
+            expect(document.querySelector('[data-action="approve"]').dataset.docName).toBe(payload);
+            expect(document.querySelector('#documents-list a').getAttribute('href')).toBe('#');
+        });
+    });
 });

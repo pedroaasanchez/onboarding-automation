@@ -236,4 +236,21 @@ describe('Upload Page (upload.js)', () => {
       expect(uploadButton.disabled).toBe(true);
     });
   });
+
+  describe('Escaping of stored values', () => {
+    it('renders document names and statuses as text, not HTML', async () => {
+      const payload = '<img src=x onerror="window.__xss=1">';
+      google.script.run.findCaseByTerm = jest.fn(function () {
+        this._successHandler({ id: 'C-123', document_checklist: { [payload]: { status: payload } } });
+      });
+      initialize();
+      document.getElementById('case-search-input').value = 'C-123';
+      document.getElementById('case-lookup-button').dispatchEvent(new Event('click'));
+      await flushPromises();
+
+      const statusList = document.getElementById('status-list');
+      expect(statusList.querySelector('img')).toBeNull();
+      expect(statusList.textContent).toBe(`${payload}: ${payload}`);
+    });
+  });
 });

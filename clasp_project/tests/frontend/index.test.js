@@ -265,5 +265,32 @@ it('should hide the "New Case" button if no form URL is returned', async () => {
     // 2. Verify that the appropriate warning was logged to the console.
     expect(console.warn).toHaveBeenCalledWith("No Google Form is linked to this spreadsheet, hiding the 'New Case' button.");
   });
-});
 
+  it('renders form-supplied values as text, not HTML', async () => {
+    const payload = '<img src=x onerror="window.__xss=1">';
+    google.script.run.getOnboardings = jest.fn(function () {
+      this._successHandler([{ id: '"><script>x</script>', full_name: payload, office: payload, supervisor: payload, status: payload }]);
+    });
+    initialize();
+    await flushPromises();
+
+    const tableBody = document.getElementById('dashboard-table-body');
+    expect(tableBody.querySelector('img')).toBeNull();
+    expect(tableBody.querySelector('script')).toBeNull();
+    expect(tableBody.textContent).toContain(payload);
+    const link = tableBody.querySelector('a');
+    expect(link.getAttribute('href')).toBe('https://mock.url/dev?page=details&caseId=%22%3E%3Cscript%3Ex%3C%2Fscript%3E');
+  });
+
+  it('renders the error message as text, not HTML', async () => {
+    google.script.run.getOnboardings = jest.fn(function () {
+      this._failureHandler({ message: '<img src=x>' });
+    });
+    initialize();
+    await flushPromises();
+
+    const tableBody = document.getElementById('dashboard-table-body');
+    expect(tableBody.querySelector('img')).toBeNull();
+    expect(tableBody.textContent).toContain('Error loading data: <img src=x>');
+  });
+});
