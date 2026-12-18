@@ -196,6 +196,28 @@ describe('WebApp.js with RBAC', () => {
 
     // --- Test Suite for getFormUrl ---
     describe('getFormUrl', () => {
+        beforeEach(() => {
+            Config.IS_DEVELOPMENT_MODE = false;
+            Config.AUTHORIZED_USERS = "onboarding-admins@beispiel-ngo.org";
+            mockUser.getEmail.mockReturnValue('admin@beispiel-ngo.org');
+            mockGroup.hasUser.mockReturnValue(true);
+            GroupsApp.getGroupByEmail.mockImplementation(() => mockGroup);
+        });
+
+        it('should reject callers who are not admins', () => {
+            mockGroup.hasUser.mockReturnValue(false);
+            mockSpreadsheet.getFormUrl.mockReturnValue('https://docs.google.com/forms/d/e/x/viewform');
+
+            expect(() => WebApp.getFormUrl()).toThrow('Access denied');
+            expect(SpreadsheetApp.getActiveSpreadsheet).not.toHaveBeenCalled();
+        });
+
+        it('should reject callers who are not signed in', () => {
+            mockUser.getEmail.mockReturnValue('');
+
+            expect(() => WebApp.getFormUrl()).toThrow('Access denied');
+        });
+
         it('should return the form URL when a form is linked', () => {
             // ARRANGE
             const mockFormUrl = 'https://docs.google.com/forms/d/e/1FAIpQLSc.../viewform';

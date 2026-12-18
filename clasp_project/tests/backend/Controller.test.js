@@ -47,6 +47,25 @@ jest.mock("../../src/backend/Config", () => ({
   }
 }), { virtual: true });
 
+// Mock the Auth module. By default the caller is an admin; tests in the
+// "authorization" suite change that.
+jest.mock("../../src/backend/Auth", () => {
+  const ACCESS_DENIED_MESSAGE = 'Access denied: you are not authorized to perform this action.';
+  const auth = {
+    ACCESS_DENIED_MESSAGE,
+    isUserAuthorized_: jest.fn(() => true),
+    isCaseOwner_: jest.fn(() => false),
+    requireSignedInUser_: jest.fn(() => 'admin@example.com'),
+  };
+  auth.requireAdmin_ = jest.fn(() => {
+    if (!auth.isUserAuthorized_()) throw new Error(ACCESS_DENIED_MESSAGE);
+  });
+  auth.requireTriggerOrAdmin_ = jest.fn(() => {
+    if (!auth.isUserAuthorized_()) throw new Error(ACCESS_DENIED_MESSAGE);
+  });
+  return auth;
+}, { virtual: true });
+
 // Mock global Utilities object used by the code
 global.Utilities = {
   newBlob: jest.fn((bytes, mimeType, name) => ({ bytes, mimeType, name })),
@@ -63,6 +82,7 @@ global.console = {
 const APIs = require("../../src/backend/APIs");
 const Database = require("../../src/backend/Database");
 const { Config } = require("../../src/backend/Config");
+const Auth = require("../../src/backend/Auth");
 
 // Finally, require the module-under-test
 const Controller = require("../../src/backend/Controller");
@@ -76,6 +96,10 @@ describe('Controller', () => {
   // Before each test, reset the state of all mocks
   beforeEach(() => {
     jest.clearAllMocks();
+
+    Auth.isUserAuthorized_.mockReturnValue(true);
+    Auth.isCaseOwner_.mockReturnValue(false);
+    Auth.requireSignedInUser_.mockImplementation(() => 'admin@example.com');
 
     APIs.sendEmailFromTemplate_.mockImplementation(() => { });
     Database.appendRow_.mockImplementation(() => true);
@@ -1819,6 +1843,112 @@ describe('Controller', () => {
       expect(APIs.sendEmailFromTemplate_).not.toHaveBeenCalled();
       expect(Database.appendRow_).not.toHaveBeenCalled();
       expect(Database.updateCell_).not.toHaveBeenCalled();
+    });
+  });
+
+  // --- Test Suite for authorization ---
+  describe('authorization', () => {
+    const ACCESS_DENIED = 'Access denied';
+    const internCase = {
+      id: 'C1',
+      full_name: 'Test User',
+      private_email: 'intern@example.com',
+      intern_starting_date: '2025-10-01',
+      document_checklist: JSON.stringify({ 'Bank Details': { status: 'missing', fileId: null } }),
+    };
+    const pdf = { bytes: [], mimeType: 'application/pdf', name: 'doc.pdf' };
+
+    // Every function that only admins may call through google.script.run.
+    const adminOnlyCalls = [
+      ['getOnboardings', () => Controller.getOnboardings()],
+      ['getOnboardingDetails', () => Controller.getOnboardingDetails('C1')],
+      ['updateTaskStatus', () => Controller.updateTaskStatus('T1', 'Done')],
+      ['addCase', () => Controller.addCase({ firstName: 'A', lastName: 'B', privateEmail: 'a@b.c', internStartingDate: '2025-10-01', office: 'Berlin' })],
+      ['submitDocumentForReview', () => Controller.submitDocumentForReview('C1', 'Bank Details', pdf)],
+      ['addTask', () => Controller.addTask('C1', { title: 'T', owner: 'IT Admin', dueDate: '2025-10-01' })],
+      ['processNewOnboardingCase', () => Controller.processNewOnboardingCase({ firstName: 'A', lastName: 'B', privateEmail: 'a@b.c', internStartingDate: '2025-10-01', office: 'Berlin' })],
+      ['updateCaseField', () => Controller.updateCaseField('C1', 'status', 'Complete')],
+      ['updateMultipleCaseFields', () => Controller.updateMultipleCaseFields('C1', [{ fieldName: 'status', newValue: 'Complete' }])],
+      ['checkAndAssignInventory', () => Controller.checkAndAssignInventory('C1')],
+      ['updateDocumentStatus', () => Controller.updateDocumentStatus('C1', 'Bank Details', true, 'ok')],
+      ['markTaskAsDone', () => Controller.markTaskAsDone('T1')],
+      ['updateOnboardingStatus', () => Controller.updateOnboardingStatus('C1', 'Complete')],
+      ['dailyOnboardingCheck', () => Controller.dailyOnboardingCheck({})],
+    ];
+
+    describe('when the caller is not an admin', () => {
+      beforeEach(() => {
+        Auth.isUserAuthorized_.mockReturnValue(false);
+        Database.getRowById_.mockReturnValue(internCase);
+        Database.getAllRows_.mockReturnValue([internCase]);
+      });
+
+      it.each(adminOnlyCalls)('%s should throw before touching any data', (_name, call) => {
+        expect(call).toThrow(ACCESS_DENIED);
+        expect(Database.getAllRows_).not.toHaveBeenCalled();
+        expect(Database.getRowById_).not.toHaveBeenCalled();
+        expect(Database.updateCell_).not.toHaveBeenCalled();
+        expect(Database.appendRow_).not.toHaveBeenCalled();
+        expect(APIs.sendEmailFromTemplate_).not.toHaveBeenCalled();
+        expect(APIs.saveFileToDrive_).not.toHaveBeenCalled();
+      });
+
+      it('findCaseByTerm should reject callers who are not signed in', () => {
+        Auth.requireSignedInUser_.mockImplementation(() => { throw new Error(Auth.ACCESS_DENIED_MESSAGE); });
+        expect(() => Controller.findCaseByTerm('C1')).toThrow(ACCESS_DENIED);
+        expect(Database.getAllRows_).not.toHaveBeenCalled();
+      });
+
+      it('findCaseByTerm should return null for a case the caller does not own', () => {
+        Auth.isCaseOwner_.mockReturnValue(false);
+        expect(Controller.findCaseByTerm('C1')).toBeNull();
+      });
+
+      it('findCaseByTerm should return the case the caller owns', () => {
+        Auth.isCaseOwner_.mockReturnValue(true);
+        expect(Controller.findCaseByTerm('C1')).toEqual(expect.objectContaining({ id: 'C1' }));
+        expect(Auth.isCaseOwner_).toHaveBeenCalledWith(expect.objectContaining({ id: 'C1' }));
+      });
+
+      it('handleDocumentUpload should reject callers who are not signed in', () => {
+        Auth.requireSignedInUser_.mockImplementation(() => { throw new Error(Auth.ACCESS_DENIED_MESSAGE); });
+        expect(() => Controller.handleDocumentUpload('C1', 'Bank Details', pdf)).toThrow(ACCESS_DENIED);
+        expect(APIs.saveFileToDrive_).not.toHaveBeenCalled();
+      });
+
+      it('handleDocumentUpload should reject uploads to a case the caller does not own', () => {
+        Auth.isCaseOwner_.mockReturnValue(false);
+        expect(() => Controller.handleDocumentUpload('C1', 'Bank Details', pdf)).toThrow(ACCESS_DENIED);
+        expect(APIs.saveFileToDrive_).not.toHaveBeenCalled();
+        expect(Database.updateCell_).not.toHaveBeenCalled();
+      });
+
+      it('handleDocumentUpload should accept uploads from the intern who owns the case', () => {
+        Auth.isCaseOwner_.mockReturnValue(true);
+        APIs.saveFileToDrive_.mockReturnValue('file-1');
+
+        expect(Controller.handleDocumentUpload('C1', 'Bank Details', pdf)).toBe(true);
+        expect(APIs.saveFileToDrive_).toHaveBeenCalled();
+        // The review task is still created, even though the intern is not an admin.
+        expect(Database.appendRow_).toHaveBeenCalledWith('Tasks', expect.objectContaining({ owner: 'Berlin Admin' }));
+      });
+    });
+
+    it('dailyOnboardingCheck should run when called by a project trigger', () => {
+      Auth.isUserAuthorized_.mockReturnValue(false);
+      Auth.requireTriggerOrAdmin_.mockImplementationOnce(() => { });
+      Database.getAllRows_.mockReturnValue([]);
+      const event = { triggerUid: '42' };
+
+      expect(() => Controller.dailyOnboardingCheck(event)).not.toThrow();
+      expect(Auth.requireTriggerOrAdmin_).toHaveBeenCalledWith(event);
+      expect(Database.getAllRows_).toHaveBeenCalledWith('OnboardingCases');
+    });
+
+    it('checks the caller once, and internal calls do not check again', () => {
+      Auth.isUserAuthorized_.mockReturnValue(true);
+      expect(() => Controller.markTaskAsDone('T1')).not.toThrow();
+      expect(Auth.requireAdmin_).toHaveBeenCalledTimes(1);
     });
   });
 });
