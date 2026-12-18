@@ -25,15 +25,25 @@ const mockUserPropertiesStore = {
     }),
 };
 
-global.PropertiesService = {
-    getUserProperties: jest.fn(() => mockUserPropertiesStore),
+let mockScriptProperties = {};
+const mockScriptPropertiesStore = {
+    getProperty: jest.fn(key => mockScriptProperties[key] || null),
 };
 
-// Mock ScriptApp
+global.PropertiesService = {
+    getUserProperties: jest.fn(() => mockUserPropertiesStore),
+    getScriptProperties: jest.fn(() => mockScriptPropertiesStore),
+};
+
+// Mock ScriptApp, including the state token builder used for the OAuth callback
+const mockStateTokenBuilder = {
+    withMethod: jest.fn(function () { return this; }),
+    withTimeout: jest.fn(function () { return this; }),
+    createToken: jest.fn(() => 'STATE_TOKEN'),
+};
 global.ScriptApp = {
-    getService: jest.fn(() => ({
-        getUrl: jest.fn().mockReturnValue('https://script.google.com/macros/s/my-id/exec'),
-    })),
+    getScriptId: jest.fn(() => 'my-script-id'),
+    newStateToken: jest.fn(() => mockStateTokenBuilder),
 };
 
 // Mock UrlFetchApp
@@ -78,26 +88,30 @@ describe('PodioAuthService', () => {
         jest.clearAllMocks();
         // Reset the properties store for each test to ensure isolation
         mockUserProperties = {};
+        mockScriptProperties = { 'podio.clientId': 'CLIENT_ID', 'podio.clientSecret': 'CLIENT_SECRET' };
         UrlFetchApp.fetch.mockImplementation(() => mockFetchResponse);
     });
 
     // --- Test Suite for showAuthorizationUrl ---
     describe('showAuthorizationUrl', () => {
-        it('should construct and log the correct authorization URL', () => {
-            // Act
+        it('should log an authorization URL with a state token routed to authCallback', () => {
             PodioAuth.showAuthorizationUrl();
 
-            // Assert
-            // 1. It should set the client ID/secret in properties
-            expect(PropertiesService.getUserProperties().setProperties).toHaveBeenCalledWith({
-                'podio.clientId': 'CLIENT_ID',
-                'podio.clientSecret': 'CLIENT_SECRET',
-            });
-
-            // 2. It should log the correct URL
-            const expectedUrl = 'https://podio.com/oauth/authorize?client_id=CLIENT_ID&redirect_uri=https://script.google.com/macros/s/my-id/exec&response_type=code';
+            expect(mockStateTokenBuilder.withMethod).toHaveBeenCalledWith('authCallback');
+            const redirect = encodeURIComponent('https://script.google.com/macros/d/my-script-id/usercallback');
+            const expectedUrl = `https://podio.com/oauth/authorize?client_id=CLIENT_ID&redirect_uri=${redirect}&response_type=code&state=STATE_TOKEN`;
             expect(console.log).toHaveBeenCalledWith('Please visit the following URL to authorize the script:');
             expect(console.log).toHaveBeenCalledWith(expectedUrl);
+        });
+
+        it('should not overwrite the stored client credentials', () => {
+            PodioAuth.showAuthorizationUrl();
+            expect(mockUserPropertiesStore.setProperties).not.toHaveBeenCalled();
+        });
+
+        it('should throw if the client credentials are not configured', () => {
+            mockScriptProperties = {};
+            expect(() => PodioAuth.showAuthorizationUrl()).toThrow('Podio client ID/secret missing');
         });
     });
 

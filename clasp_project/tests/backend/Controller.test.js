@@ -350,7 +350,7 @@ describe('Controller', () => {
   // --- Test Suite for handleDocumentUpload ---
   describe('handleDocumentUpload', () => {
     const caseId = 'C1'; // Define caseId for the whole suite
-    const mockFile = { bytes: [], mimeType: 'application/pdf', name: 'doc.pdf' };
+    const mockFile = { bytes: [0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37], mimeType: 'application/pdf', name: 'doc.pdf' };
     const mockCase = {
       id: caseId,
       full_name: 'Test User',
@@ -369,6 +369,20 @@ describe('Controller', () => {
       const nonPdfFile = { ...mockFile, mimeType: 'image/png' };
       expect(() => Controller.handleDocumentUpload(caseId, 'Bank Details', nonPdfFile))
         .toThrow('Security check failed: Only PDF files are allowed.');
+    });
+
+    it('should reject a file labelled as PDF that lacks the PDF signature', () => {
+      const fakePdf = { ...mockFile, bytes: [0x3c, 0x68, 0x74, 0x6d, 0x6c] }; // "<html"
+      expect(() => Controller.handleDocumentUpload(caseId, 'Bank Details', fakePdf))
+        .toThrow('Security check failed: Only PDF files are allowed.');
+      expect(APIs.saveFileToDrive_).not.toHaveBeenCalled();
+    });
+
+    it('should reject files larger than 10 MB', () => {
+      const bigPdf = { ...mockFile, bytes: { length: 10 * 1024 * 1024 + 1 } };
+      expect(() => Controller.handleDocumentUpload(caseId, 'Bank Details', bigPdf))
+        .toThrow('Security check failed: File is larger than 10 MB.');
+      expect(APIs.saveFileToDrive_).not.toHaveBeenCalled();
     });
 
     it('should assign review task to Greek Admin for Signed Volunteer Agreement', () => {
@@ -1856,7 +1870,7 @@ describe('Controller', () => {
       intern_starting_date: '2025-10-01',
       document_checklist: JSON.stringify({ 'Bank Details': { status: 'missing', fileId: null } }),
     };
-    const pdf = { bytes: [], mimeType: 'application/pdf', name: 'doc.pdf' };
+    const pdf = { bytes: [0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37], mimeType: 'application/pdf', name: 'doc.pdf' };
 
     // Every function that only admins may call through google.script.run.
     const adminOnlyCalls = [
